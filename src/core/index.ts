@@ -14,6 +14,14 @@ export { evaluateGaussForward } from "./interpolation/gaussForward";
 export { evaluateGaussBackward } from "./interpolation/gaussBackward";
 export { evaluateStirling } from "./interpolation/stirling";
 export { evaluateBessel } from "./interpolation/bessel";
+export {
+  RELATIVE_ERROR_ZERO_GUARD,
+  applyNoiseDisturbance,
+  computeErrorReport,
+  computeNodeResiduals,
+} from "./analysis/errors";
+export type { ReferenceSample } from "./analysis/errors";
+export { benchmarkInterpolation } from "./analysis/timing";
 
 import { evaluateBessel } from "./interpolation/bessel";
 import { evaluateGaussBackward } from "./interpolation/gaussBackward";
