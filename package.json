@@ -3,10 +3,12 @@
   "version": "0.1.0",
   "private": true,
   "scripts": {
-    "dev": "next dev",
-    "build": "next build",
+    "dev": "npm run build:cpp && next dev",
+    "build": "npm run build:cpp && next build",
     "start": "next start",
     "lint": "eslint",
+    "build:cpp": "node scripts/build-cpp.mjs",
+    "test:cpp": "node scripts/build-cpp.mjs --run-tests",
     "test": "vitest run"
   },
   "dependencies": {

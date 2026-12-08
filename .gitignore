@@ -15,6 +15,9 @@ Project-Proposal-Team-Delulu.pdf
 !.yarn/releases
 !.yarn/versions
 
+# compiled C++ binaries
+/cpp/bin/
+
 # testing
 /coverage
 

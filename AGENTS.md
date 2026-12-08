@@ -4,21 +4,22 @@ Project instructions for coding agents working in this repository (**CSE-4746 Nu
 
 ## 1. Tech Stack & Execution Model
 - **Framework:** Next.js (App Router), React, TypeScript (`strict: true`, `noUncheckedIndexedAccess: true`)
+- **Numerical Core:** Pure C++ (`cpp/src/`, C++17) compiled locally to `cpp/bin/equipoly` (`equipoly.exe` on Windows) and invoked via Next.js Route Handler (`POST /api/evaluate` using `child_process.execFile`)
 - **Styling & UI:** Tailwind CSS + `shadcn/ui` (`src/components/ui/`) + Lucide icons
 - **Visualization & Math:** Plotly.js (client-only dynamic import, `ssr: false`) and KaTeX
-- **Testing:** Vitest (`npx vitest run`)
-- **Runtime Architecture:** Single-repo, **100% client-side** execution in the browser. Do **not** introduce Server Actions, backend API routes, or a monorepo split.
+- **Testing:** Native C++ test suite (`npm run test:cpp`) + Vitest (`npx vitest run`)
+- **Runtime Architecture:** Single-repo, **local-execution** Next.js + compiled C++ binary (`cpp/bin/equipoly`). Keep all UI, CSV handling, plotting, and exports client-side; route numerical evaluation exclusively through `/api/evaluate`.
 
 ## 2. Hard Architecture Boundaries
-1. **Pure TypeScript Core (`src/core/`):**
-   - Implement all numerical algorithms from scratch using pure, deterministic functions (immutable inputs, no side effects, no global state).
-   - **Zero forbidden imports inside `src/core/`:** Never import React, Next.js, Tailwind CSS, `shadcn/ui`, Radix, Lucide, Plotly, KaTeX, DOM globals (`window`, `document`), or third-party math/interpolation libraries.
+1. **Pure C++ Core (`cpp/`):**
+   - Implement all numerical algorithms from scratch in pure, deterministic C++ (no global mutable state, no UI logic; JSON serialization via single-header `cpp/third_party/json.hpp` sits only at the CLI/API boundary in `cpp/src/main.cpp`).
 2. **One Algorithm / Concern Per File:**
-   - Keep each of the six interpolation formulas in its own dedicated file under `src/core/interpolation/`:
-     - `newtonForward.ts`, `newtonBackward.ts`, `gaussForward.ts`, `gaussBackward.ts`, `stirling.ts`, `bessel.ts`
-   - Keep `gridValidation.ts`, `differenceTable.ts`, `analysis/errors.ts`, and `analysis/timing.ts` cleanly separated. Never put numerical math inside React components.
+   - Keep each of the six interpolation formulas in its own dedicated `.cpp` file under `cpp/src/interpolation/`:
+     - `newton_forward.cpp`, `newton_backward.cpp`, `gauss_forward.cpp`, `gauss_backward.cpp`, `stirling.cpp`, `bessel.cpp`
+   - Keep `grid_validation.cpp`, `difference_table.cpp`, `analysis/errors.cpp`, and `analysis/timing.cpp` cleanly separated. Never put numerical math inside React components or TypeScript UI helpers.
+   - `src/core/types.ts` holds shared TypeScript interfaces matching the C++ JSON contract only.
 3. **Reference Verifier Isolation:**
-   - Independent polynomial verification (`src/core/reference/barycentricLagrange.ts`) is strictly for tests and reference checks—never called by the six finite-difference formulas.
+   - Independent polynomial verification (`cpp/src/reference/barycentric_lagrange.cpp`) is strictly for C++ unit tests and verification checks—never called by the six finite-difference formulas.
 
 ## 3. Numerical & Domain Invariants
 - **Grid Validation:** Sort ascending by $x$ (without mutating input), require $N \ge 2$, finite numbers, no duplicate $x$, $h = (x_n - x_0)/n > 0$, and $|(x_{i+1} - x_i) - h| \le 10^{-9} + 10^{-6}|h|$ for every interval. Reject invalid grids (e.g., `[0, 1, 2.1, 3]`) explicitly; **never silently resample**.
@@ -43,7 +44,9 @@ Project instructions for coding agents working in this repository (**CSE-4746 Nu
 ## 6. Verification Gates
 Before committing any feature, run the applicable checks:
 ```bash
-npx vitest run        # Pure TS core, boundary, and utility tests
+npm run build:cpp     # Compile C++ core binary & C++ test runner
+npm run test:cpp      # Native C++ unit tests (all 6 formulas, validation, equivalence)
+npx vitest run        # Boundary, API integration, and utility tests
 npx tsc --noEmit      # Strict TypeScript check
 npm run lint          # ESLint check
 npm run build         # Production Next.js build (before release / UI milestones)
