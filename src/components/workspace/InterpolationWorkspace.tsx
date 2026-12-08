@@ -96,6 +96,7 @@ export function InterpolationWorkspace() {
   const [queryX, setQueryX] = useState<number>(initialPreset.defaultQueryX);
   const [allowExtrapolation, setAllowExtrapolation] = useState<boolean>(false);
   const [curveResolution, setCurveResolution] = useState<number>(300);
+  const [showCurveSamples, setShowCurveSamples] = useState<boolean>(false);
   const [precision, setPrecision] = useState<PrecisionMode>("full");
   const [tolerances] = useState<GridTolerances>({
     epsAbs: 1e-9,
@@ -413,6 +414,7 @@ export function InterpolationWorkspace() {
             queryX={queryX}
             allowExtrapolation={allowExtrapolation}
             curveResolution={curveResolution}
+            showCurveSamples={showCurveSamples}
             precision={precision}
             noiseEnabled={noiseEnabled}
             noiseAmplitude={noiseAmplitude}
@@ -425,6 +427,7 @@ export function InterpolationWorkspace() {
             onChangeQueryX={setQueryX}
             onChangeAllowExtrapolation={setAllowExtrapolation}
             onChangeCurveResolution={setCurveResolution}
+            onChangeShowCurveSamples={setShowCurveSamples}
             onChangePrecision={setPrecision}
             onChangeNoiseEnabled={setNoiseEnabled}
             onChangeNoiseAmplitude={setNoiseAmplitude}
@@ -439,6 +442,7 @@ export function InterpolationWorkspace() {
             stencil={safeStencil}
             queryX={queryX}
             curveResolution={curveResolution}
+            showCurveSamples={showCurveSamples}
             primaryResult={primaryResult}
             compiledReference={compiledReference}
             heldOutSamples={heldOutSamples}

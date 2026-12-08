@@ -44,6 +44,7 @@ interface ControlsPanelProps {
   readonly queryX: number;
   readonly allowExtrapolation: boolean;
   readonly curveResolution: number;
+  readonly showCurveSamples: boolean;
   readonly precision: PrecisionMode;
   readonly noiseEnabled: boolean;
   readonly noiseAmplitude: number;
@@ -56,6 +57,7 @@ interface ControlsPanelProps {
   readonly onChangeQueryX: (x: number) => void;
   readonly onChangeAllowExtrapolation: (allowed: boolean) => void;
   readonly onChangeCurveResolution: (res: number) => void;
+  readonly onChangeShowCurveSamples: (show: boolean) => void;
   readonly onChangePrecision: (precision: PrecisionMode) => void;
   readonly onChangeNoiseEnabled: (enabled: boolean) => void;
   readonly onChangeNoiseAmplitude: (amp: number) => void;
@@ -72,6 +74,7 @@ export function ControlsPanel({
   queryX,
   allowExtrapolation,
   curveResolution,
+  showCurveSamples,
   precision,
   noiseEnabled,
   noiseAmplitude,
@@ -84,6 +87,7 @@ export function ControlsPanel({
   onChangeQueryX,
   onChangeAllowExtrapolation,
   onChangeCurveResolution,
+  onChangeShowCurveSamples,
   onChangePrecision,
   onChangeNoiseEnabled,
   onChangeNoiseAmplitude,
@@ -396,14 +400,23 @@ export function ControlsPanel({
               </span>
             </div>
             <Slider
-              min={100}
+              min={10}
               max={2000}
-              step={50}
+              step={10}
               value={[curveResolution]}
               onValueChange={(vals) => {
                 if (vals[0] !== undefined) onChangeCurveResolution(vals[0]);
               }}
             />
+            <label className="flex cursor-pointer items-center gap-2 pt-0.5 text-[11px] text-muted-foreground">
+              <input
+                type="checkbox"
+                checked={showCurveSamples}
+                onChange={(e) => onChangeShowCurveSamples(e.target.checked)}
+                className="h-3.5 w-3.5 accent-primary"
+              />
+              <span>Show sampled curve vertices on plot</span>
+            </label>
           </div>
 
           <div className="grid grid-cols-2 gap-2">

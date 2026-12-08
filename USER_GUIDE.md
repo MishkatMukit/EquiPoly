@@ -63,7 +63,7 @@ In **Panel 2 (Method & stencil controls)**, choose a primary formula (for KaTeX,
 
 ## 4. Plots, Analysis & Exports
 
-- **Plot Panel:** Zoom, pan, toggle **Curve** vs. **Error $e(t)$** (`Signed` / `|e(t)|`), adjust curve resolution (`100–2,000` points), and export **PNG**.
+- **Plot Panel:** Zoom, pan, toggle **Curve** vs. **Error $e(t)$** (`Signed` / `|e(t)|`), adjust curve resolution (`10–2,000` points, optionally showing sampled vertices), and export **PNG**.
 - **Terms & Formula Tab:** View symbolic & substituted KaTeX formulas, copy LaTeX, inspect each term $T_k$ and running total, or export **Terms CSV**.
 - **Difference Table Tab:** Switch between Forward ($\Delta$), Backward ($\nabla$), and Central ($\delta$) tables with active dependency cells highlighted, and export **Table CSV**.
 - **Errors & Timing Tab:** Compare node residuals separately from reference errors (`MAE`, `RMSE`, `Max Error`, conditional relative error marked `N/A` near $f(t) \approx 0$ and `Unavailable` without reference $f(x)$ or held-out samples), plus isolated `tableBuildMs` and `evalMs` timings, and export **Benchmark CSV** (every CSV export includes full settings metadata in header comments).

@@ -47,6 +47,7 @@ interface PlotPanelProps {
   readonly stencil: StencilSelection;
   readonly queryX: number;
   readonly curveResolution: number;
+  readonly showCurveSamples: boolean;
   readonly primaryResult: InterpolationResult | null;
   readonly compiledReference: ((x: number) => number) | null;
   readonly heldOutSamples: readonly ReferenceSample[];
@@ -109,6 +110,7 @@ export function PlotPanel({
   stencil,
   queryX,
   curveResolution,
+  showCurveSamples,
   primaryResult,
   compiledReference,
   heldOutSamples,
@@ -162,7 +164,7 @@ export function PlotPanel({
     }
 
     const xs: number[] = [];
-    const count = Math.max(100, Math.min(2000, curveResolution));
+    const count = Math.max(10, Math.min(2000, curveResolution));
     for (let i = 0; i < count; i += 1) {
       xs.push(minX + (i * (maxX - minX)) / (count - 1));
     }
@@ -235,12 +237,15 @@ export function PlotPanel({
               x: curveGeometry.xs,
               y: ys,
               type: "scatter",
-              mode: "lines",
+              mode: showCurveSamples ? "lines+markers" : "lines",
               name: METHOD_LABELS[method],
               line: {
                 color,
                 width: method === primaryMethod ? 2.5 : 1.75,
               },
+              ...(showCurveSamples
+                ? { marker: { color, size: 4 } }
+                : {}),
             },
           });
         }
@@ -376,6 +381,7 @@ export function PlotPanel({
     heldOutSamples,
     comparisonRows,
     hasReference,
+    showCurveSamples,
   ]);
 
   useEffect(() => {
@@ -420,6 +426,7 @@ export function PlotPanel({
     const layout: Partial<Plotly.Layout> = {
       autosize: true,
       showlegend: false,
+      datarevision: `${viewMode}-${curveResolution}-${showCurveSamples}`,
       margin: { l: 56, r: 20, t: 30, b: 46 },
       paper_bgcolor: "#ffffff",
       plot_bgcolor: "#ffffff",
@@ -463,6 +470,8 @@ export function PlotPanel({
     viewMode,
     errorKind,
     stencil.allowExtrapolation,
+    curveResolution,
+    showCurveSamples,
   ]);
 
   function toggleSeries(id: string) {
@@ -507,6 +516,9 @@ export function PlotPanel({
                 {Number(primaryResult.value.toPrecision(8))}
               </Badge>
             )}
+            <Badge variant="outline" className="font-mono text-xs tabular-nums">
+              {curveResolution} pts
+            </Badge>
           </div>
 
           <div className="flex flex-wrap items-center gap-2">

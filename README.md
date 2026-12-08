@@ -77,7 +77,7 @@ Use the four tabs in the Data panel:
    - Bessel: $0.25 \le u \le 0.75$
 5. **Extrapolation guard:** Queries outside `[stencilMin, stencilMax]` are **blocked by default**. Toggle **Allow extrapolation** on to evaluate outside the stencil with a persistent warning banner and shaded extrapolation zones on the plot.
 6. **Resolution, precision & noise sensitivity:**
-   - **Curve resolution:** `100` to `2,000` plotted sample points.
+   - **Curve resolution:** `10` to `2,000` plotted sample points (toggle **Show sampled curve vertices on plot** to inspect individual sample points directly).
    - **Y precision mode:** `Full IEEE-754`, `6`, or `3` significant digits to observe rounding propagation.
    - **Noise disturbance:** Toggle alternating `±0.001`, `±0.005`, or `±0.01` perturbations to see how noise amplifies in higher-order differences.
 
