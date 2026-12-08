@@ -9,15 +9,18 @@
 
 ### Prerequisites
 - Node.js 20+ (verified on Node `v24.11.0`, npm `11.6.1`)
+- C++17 `g++` compiler (e.g. WinLibs `g++ 16.2.0` or `g++` on `PATH`)
 
 ### Commands
 ```bash
 npm install
-npm run dev        # Start local development server at http://localhost:3000
+npm run build:cpp  # Compile C++ CLI binary & C++ test binary
+npm run test:cpp   # Run native C++ unit tests
+npm run dev        # Compile C++ binary & start http://localhost:3000
 npm test           # Run Vitest suite (npx vitest run)
 npx tsc --noEmit   # Strict TypeScript check
 npm run lint       # ESLint check
-npm run build      # Production build
+npm run build      # Compile C++ binary + production Next.js build
 ```
 
 ---

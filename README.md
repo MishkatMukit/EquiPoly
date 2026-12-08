@@ -5,16 +5,16 @@
 **Instructor:** Prof. Mohammed Shamsul Alam  
 **Team Delulu:** Mohaimeen Alvy (`C233002`), Muhammed Shajedul Islam (`C233036`), Mishkat Mahabub (`C233039`)
 
-EquiPoly is a client-side web application for exploring and comparing **six classical finite-difference interpolation formulas** on 1D equally spaced $(x, y)$ data:
+EquiPoly is a local Next.js + C++17 web application for exploring and comparing **six classical finite-difference interpolation formulas** on 1D equally spaced $(x, y)$ data:
 
-- **Newton Forward** (`src/core/interpolation/newtonForward.ts`)
-- **Newton Backward** (`src/core/interpolation/newtonBackward.ts`)
-- **Gauss Forward** (`src/core/interpolation/gaussForward.ts`)
-- **Gauss Backward** (`src/core/interpolation/gaussBackward.ts`)
-- **Stirling** (`src/core/interpolation/stirling.ts`)
-- **Bessel** (`src/core/interpolation/bessel.ts`)
+- **Newton Forward** (`cpp/src/interpolation/newton_forward.cpp`)
+- **Newton Backward** (`cpp/src/interpolation/newton_backward.cpp`)
+- **Gauss Forward** (`cpp/src/interpolation/gauss_forward.cpp`)
+- **Gauss Backward** (`cpp/src/interpolation/gauss_backward.cpp`)
+- **Stirling** (`cpp/src/interpolation/stirling.cpp`)
+- **Bessel** (`cpp/src/interpolation/bessel.cpp`)
 
-Every numerical algorithm and difference table builder is implemented from scratch in pure TypeScript (`src/core/`) with zero UI, DOM, or third-party math library dependencies.
+Every numerical algorithm, grid validator, finite-difference builder, error metric, and `std::chrono` benchmark is implemented from scratch in pure C++17 (`cpp/src/`) and invoked locally via `POST /api/evaluate` (`src/app/api/evaluate/route.ts`).
 
 ---
 
@@ -22,27 +22,30 @@ Every numerical algorithm and difference table builder is implemented from scrat
 
 ### Prerequisites
 - Node.js 20+ (verified with Node `v24.11.0`, npm `11.6.1`)
+- A C++17 `g++` compiler (e.g., WinLibs `g++ 16.2.0` or `g++` on `PATH`)
 
 ### Run Locally
 ```bash
 npm install
-npm run dev
+npm run dev        # Compiles cpp/bin/equipoly.exe and starts http://localhost:3000
 ```
 Open `http://localhost:3000` in your browser.
 
 ### Verification Commands
 ```bash
-npm test            # Run Vitest unit & integration suite (npx vitest run)
-npx tsc --noEmit   # Strict TypeScript check (strict + noUncheckedIndexedAccess)
-npm run lint       # ESLint check
-npm run build      # Production Next.js build
+npm run build:cpp   # Compile C++ CLI binary & C++ test binary
+npm run test:cpp    # Run native C++ test suite (all 6 formulas & 9 scenarios)
+npm test            # Run Vitest boundary, API bridge & utility tests
+npx tsc --noEmit    # Strict TypeScript check (strict + noUncheckedIndexedAccess)
+npm run lint        # ESLint check
+npm run build       # Compile C++ binary + production Next.js build
 ```
 
 ---
 
 ## 2. How to Use the System
 
-The workspace is organized into four synchronized panels (`Data input`, `Method & stencil controls`, `Interactive plot`, and `Step-by-step analysis & comparison`). Any edit to data, controls, or query $x$ recalculates all views immediately in the browser.
+The workspace is organized into four synchronized panels (`Data input`, `Method & stencil controls`, `Interactive plot`, and `Step-by-step analysis & comparison`). Edits to data, controls, or query $x$ are sent to `POST /api/evaluate`, computed in C++ (`cpp/bin/equipoly`), and reflected across all views.
 
 ### Step 1: Load or Create a Dataset (`1. Data input`)
 Use the four tabs in the Data panel:
@@ -97,17 +100,23 @@ Use the four tabs in the Data panel:
 ## 3. Architecture & Further Documentation
 
 ```text
+cpp/
+├── include/equipoly/             # Pure C++17 headers
+├── src/
+│   ├── grid_validation.cpp       # Grid sorting, tolerance checks, validation log
+│   ├── difference_table.cpp      # Δ, ∇, δ table builders & indexed lookup
+│   ├── interpolation/            # One file per algorithm (newton_forward..bessel)
+│   ├── analysis/                 # errors.cpp (residuals/metrics/noise) & timing.cpp
+│   ├── reference/                # barycentric_lagrange.cpp (independent verifier)
+│   └── main.cpp                  # Stdin/stdout JSON CLI binary boundary
+└── tests/cpp_tests.cpp           # Native C++ unit & scenario tests
+
 src/
-├── core/                         # Pure TypeScript numerical engine (zero UI/DOM imports)
-│   ├── types.ts                  # Immutable contracts
-│   ├── gridValidation.ts         # Grid sorting, tolerance checks, validation log
-│   ├── differenceTable.ts        # Δ, ∇, δ table builders & indexed lookup
-│   ├── interpolation/            # One file per algorithm (newtonForward..bessel)
-│   ├── analysis/                 # errors.ts (residuals/metrics/noise) & timing.ts
-│   └── reference/                # barycentricLagrange.ts (independent test verifier)
-├── lib/                          # mathExpr.ts, csv.ts, latex.ts, presets.ts, download.ts
+├── core/types.ts                 # Shared TypeScript interfaces matching C++ JSON contract
+├── app/api/evaluate/route.ts     # Next.js Node Route Handler calling cpp/bin/equipoly
+├── lib/                          # cppRunner.ts, mathExpr.ts, csv.ts, latex.ts, presets.ts, download.ts
 └── components/                   # Next.js + Tailwind CSS + shadcn/ui + Plotly + KaTeX UI
 ```
 
 - [USER_GUIDE.md](./USER_GUIDE.md) — Concise input, method, and export reference
-- [TEST_LOG.md](./TEST_LOG.md) — Automated Vitest suite summary (15 files / 43 tests) and scenario verification matrix
+- [TEST_LOG.md](./TEST_LOG.md) — Native C++ & Vitest verification summary and scenario matrix
