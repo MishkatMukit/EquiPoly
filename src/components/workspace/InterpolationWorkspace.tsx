@@ -2,7 +2,7 @@
 
 import dynamic from "next/dynamic";
 import { useMemo, useState } from "react";
-import { BookOpen, SlidersHorizontal } from "lucide-react";
+import { BookOpen, Copy, Download, SlidersHorizontal } from "lucide-react";
 import {
   applyNoiseDisturbance,
   benchmarkInterpolation,
@@ -21,6 +21,14 @@ import {
   type StencilSelection,
   type TimingReport,
 } from "@/core";
+import {
+  buildComparisonCsv,
+  buildDifferenceTableCsv,
+  buildTermsCsv,
+  type ExportSettingsMeta,
+} from "@/lib/csv";
+import { downloadTextFile } from "@/lib/download";
+import { buildSubstitutedFormulaLatex, getSymbolicFormulaLatex } from "@/lib/latex";
 import { compileMathExpression } from "@/lib/mathExpr";
 import { DEMO_PRESETS } from "@/lib/presets";
 import { LearningNotesDrawer } from "@/components/analysis/LearningNotesDrawer";
@@ -96,6 +104,7 @@ export function InterpolationWorkspace() {
   const [noiseEnabled, setNoiseEnabled] = useState<boolean>(false);
   const [noiseAmplitude, setNoiseAmplitude] = useState<number>(0.001);
   const [notesOpen, setNotesOpen] = useState<boolean>(false);
+  const [copiedLatex, setCopiedLatex] = useState<boolean>(false);
 
   const effectivePoints = useMemo(
     () =>
@@ -261,7 +270,87 @@ export function InterpolationWorkspace() {
     );
   }
 
-  return (
+    const anchorX = primaryResult?.ok
+      ? primaryResult.anchorX
+      : validation.ok
+        ? (validation.grid.nodes[safeStencil.startIndex]?.x ?? null)
+        : null;
+
+    const exportMeta: ExportSettingsMeta | null = validation.ok
+      ? {
+          methodLabel: METHOD_LABELS[primaryMethod],
+          stencilRange: `[${safeStencil.startIndex}..${safeStencil.endIndex}]`,
+          anchorX,
+          degree,
+          queryX,
+          h: validation.grid.h,
+          tolerances: validation.grid.tolerances,
+          precision,
+          allowExtrapolation,
+        }
+      : null;
+
+    async function handleCopyLatex() {
+      const symbolic = getSymbolicFormulaLatex(primaryMethod);
+      const substituted = primaryResult?.ok
+        ? buildSubstitutedFormulaLatex(primaryResult)
+        : "";
+      const payload = substituted ? `${symbolic}\n${substituted}` : symbolic;
+      if (navigator.clipboard) {
+        await navigator.clipboard.writeText(payload);
+        setCopiedLatex(true);
+        setTimeout(() => setCopiedLatex(false), 1800);
+      }
+    }
+
+    function handleExportTermsCsv() {
+      if (!primaryResult || !exportMeta) return;
+      const csv = buildTermsCsv(primaryResult, exportMeta);
+      downloadTextFile(
+        `equipoly-terms-${primaryMethod}.csv`,
+        csv,
+        "text/csv;charset=utf-8"
+      );
+    }
+
+    function handleExportTableCsv(notation: "forward" | "backward") {
+      if (!table || !exportMeta) return;
+      const csv = buildDifferenceTableCsv(table, notation, exportMeta);
+      downloadTextFile(
+        `equipoly-diff-${notation}.csv`,
+        csv,
+        "text/csv;charset=utf-8"
+      );
+    }
+
+    function handleExportComparisonCsv() {
+      if (!exportMeta || comparisonRows.length === 0) return;
+      const referenceAvailable =
+        comparisonRows[0]?.errorReport.referenceAvailable ?? false;
+      const csv = buildComparisonCsv(
+        comparisonRows.map((r) => ({
+          method: r.method,
+          methodLabel: r.label,
+          estimate: r.result.ok ? r.result.value : null,
+          maxNodeResidual: r.result.ok ? r.errorReport.maxNodeResidual : null,
+          mae: r.errorReport.mae,
+          rmse: r.errorReport.rmse,
+          maxError: r.errorReport.maxError,
+          tableBuildMs: r.timing.tableBuildMs,
+          evalMs: r.timing.evalMs,
+          status: r.result.ok ? "OK" : r.result.errorCode,
+        })),
+        referenceAvailable,
+        exportMeta
+      );
+      downloadTextFile(
+        "equipoly-comparison.csv",
+        csv,
+        "text/csv;charset=utf-8"
+      );
+    }
+
+    return (
     <div className="min-h-screen bg-background text-foreground">
       <header className="border-b bg-card">
         <div className="mx-auto flex max-w-[1560px] flex-wrap items-center justify-between gap-3 px-4 py-3 sm:px-6">
@@ -362,6 +451,57 @@ export function InterpolationWorkspace() {
             stencil={safeStencil}
             primaryResult={primaryResult}
             comparisonRows={comparisonRows}
+            termsExportSlot={
+              <div className="flex items-center gap-1.5">
+                <Button
+                  type="button"
+                  variant="outline"
+                  size="sm"
+                  className="h-7 text-xs"
+                  onClick={handleCopyLatex}
+                >
+                  <Copy className="mr-1 h-3 w-3" />
+                  {copiedLatex ? "Copied LaTeX" : "Copy LaTeX"}
+                </Button>
+                <Button
+                  type="button"
+                  variant="outline"
+                  size="sm"
+                  className="h-7 text-xs"
+                  onClick={handleExportTermsCsv}
+                  disabled={!primaryResult || !exportMeta}
+                >
+                  <Download className="mr-1 h-3 w-3" />
+                  Terms CSV
+                </Button>
+              </div>
+            }
+            tableExportSlot={(notation) => (
+              <Button
+                type="button"
+                variant="outline"
+                size="sm"
+                className="h-7 text-xs"
+                onClick={() => handleExportTableCsv(notation)}
+                disabled={!table || !exportMeta}
+              >
+                <Download className="mr-1 h-3 w-3" />
+                Table CSV
+              </Button>
+            )}
+            comparisonExportSlot={
+              <Button
+                type="button"
+                variant="outline"
+                size="sm"
+                className="h-7 text-xs"
+                onClick={handleExportComparisonCsv}
+                disabled={comparisonRows.length === 0 || !exportMeta}
+              >
+                <Download className="mr-1 h-3 w-3" />
+                Benchmark CSV
+              </Button>
+            }
           />
         </section>
       </main>
