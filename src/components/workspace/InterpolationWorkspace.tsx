@@ -25,6 +25,7 @@ import { DEMO_PRESETS } from "@/lib/presets";
 import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
 import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card";
+import { DataPanel } from "@/components/workspace/DataPanel";
 
 const ALL_METHODS: readonly MethodId[] = [
   "newtonForward",
@@ -198,6 +199,35 @@ export function InterpolationWorkspace() {
     }
   }
 
+  function handleUpdatePoints(
+    points: DataPoint[],
+    options?: {
+      referenceExpr?: string;
+      clearHeldOut?: boolean;
+      resetStencil?: boolean;
+    }
+  ) {
+    setActivePresetId("custom");
+    setRawPoints(points);
+    if (options?.referenceExpr !== undefined) {
+      setReferenceExpr(options.referenceExpr);
+    }
+    if (options?.clearHeldOut) {
+      setHeldOutSamples([]);
+    }
+    if (options?.resetStencil && points.length >= 2) {
+      const maxIdx = points.length - 1;
+      setStencilStart(0);
+      setStencilEnd(maxIdx);
+      setAnchorOverride(undefined);
+      setDegree(maxIdx);
+      const mid = points[Math.floor(maxIdx / 2)];
+      if (mid && Number.isFinite(mid.x)) {
+        setQueryX(mid.x);
+      }
+    }
+  }
+
   return (
     <div className="min-h-screen bg-background text-foreground">
       <header className="border-b bg-card">
@@ -241,28 +271,14 @@ export function InterpolationWorkspace() {
 
       <main className="mx-auto grid max-w-[1560px] grid-cols-1 gap-4 p-4 sm:p-6 lg:grid-cols-12">
         <section className="space-y-4 lg:col-span-4">
-          <Card>
-            <CardHeader className="pb-3">
-              <CardTitle className="text-sm font-medium">
-                1. Data ({rawPoints.length} points)
-              </CardTitle>
-            </CardHeader>
-            <CardContent className="text-xs text-muted-foreground">
-              Data panel ready · Active preset: {activePreset?.name ?? "Custom"}
-              <div className="mt-2 flex flex-wrap gap-1.5">
-                {DEMO_PRESETS.slice(0, 3).map((p) => (
-                  <Button
-                    key={p.id}
-                    size="sm"
-                    variant={p.id === activePresetId ? "default" : "outline"}
-                    onClick={() => loadPreset(p.id)}
-                  >
-                    {p.id}
-                  </Button>
-                ))}
-              </div>
-            </CardContent>
-          </Card>
+          <DataPanel
+            rawPoints={rawPoints}
+            activePresetId={activePresetId}
+            referenceExpr={referenceExpr}
+            validation={validation}
+            onSelectPreset={loadPreset}
+            onUpdatePoints={handleUpdatePoints}
+          />
 
           <Card>
             <CardHeader className="pb-3">
