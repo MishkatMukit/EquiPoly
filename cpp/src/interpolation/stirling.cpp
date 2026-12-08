@@ -6,6 +6,8 @@
 #include <string>
 #include <vector>
 
+using namespace std;
+
 namespace equipoly {
 
 InterpolationResult evaluateStirling(
@@ -18,16 +20,16 @@ InterpolationResult evaluateStirling(
       ParityRule{true, true, "Stirling"});
   if (!prep.ok) return prep.failure;
 
-  std::vector<TermBreakdown> terms;
-  std::vector<TableCellRef> usedCells;
+  vector<TermBreakdown> terms;
+  vector<TableCellRef> usedCells;
   double runningTotal = 0.0;
 
   for (int r = 0; r <= prep.degree; ++r) {
     double coefficientValue = 1.0;
-    std::string coefficientFormula = "1";
+    string coefficientFormula = "1";
     double differenceValue = 0.0;
-    std::string differenceSymbol = formatDifferenceSymbol("Δ", 0, 0);
-    std::vector<TableCellRef> termCells;
+    string differenceSymbol = formatDifferenceSymbol("Δ", 0, 0);
+    vector<TableCellRef> termCells;
 
     if (r == 0) {
       const auto diffRes = readStencilForwardDiff(
@@ -49,15 +51,15 @@ InterpolationResult evaluateStirling(
       if (!leftRes.found) return leftRes.failure;
 
       double prod = prep.u;
-      std::string sqFactors;
+      string sqFactors;
       for (int j = 1; j <= m; ++j) {
         prod *= prep.u * prep.u - static_cast<double>(j * j);
-        sqFactors += (j == 1) ? "(u^2-1)" : "(u^2-" + std::to_string(j * j) + ")";
+        sqFactors += (j == 1) ? "(u^2-1)" : "(u^2-" + to_string(j * j) + ")";
       }
 
       coefficientValue = prod / factorial(r);
       coefficientFormula =
-          (r == 1) ? "u" : "\\frac{u" + sqFactors + "}{" + std::to_string(r) + "!}";
+          (r == 1) ? "u" : "\\frac{u" + sqFactors + "}{" + to_string(r) + "!}";
       differenceValue = (rightRes.value + leftRes.value) / 2.0;
       differenceSymbol = "(" + formatDifferenceSymbol("Δ", r, -m) + " + " +
                          formatDifferenceSymbol("Δ", r, -m - 1) + ")/2";
@@ -71,14 +73,14 @@ InterpolationResult evaluateStirling(
       if (!diffRes.found) return diffRes.failure;
 
       double prod = prep.u * prep.u;
-      std::string sqFactors;
+      string sqFactors;
       for (int j = 1; j <= m - 1; ++j) {
         prod *= prep.u * prep.u - static_cast<double>(j * j);
-        sqFactors += (j == 1) ? "(u^2-1)" : "(u^2-" + std::to_string(j * j) + ")";
+        sqFactors += (j == 1) ? "(u^2-1)" : "(u^2-" + to_string(j * j) + ")";
       }
 
       coefficientValue = prod / factorial(r);
-      coefficientFormula = "\\frac{u^2" + sqFactors + "}{" + std::to_string(r) + "!}";
+      coefficientFormula = "\\frac{u^2" + sqFactors + "}{" + to_string(r) + "!}";
       differenceValue = diffRes.value;
       differenceSymbol = formatDifferenceSymbol("Δ", r, -m);
       termCells.push_back(diffRes.cell);
@@ -96,7 +98,7 @@ InterpolationResult evaluateStirling(
                      differenceValue,
                      termValue,
                      runningTotal,
-                     std::move(termCells)});
+                     move(termCells)});
   }
 
   InterpolationResult out;
@@ -111,10 +113,10 @@ InterpolationResult evaluateStirling(
   out.stencilStartIndex = prep.stencilStartIndex;
   out.stencilEndIndex = prep.stencilEndIndex;
   out.optimalURange = "|u| ≤ 0.25";
-  out.inOptimalURange = (std::abs(prep.u) <= 0.25 + 1e-12);
+  out.inOptimalURange = (abs(prep.u) <= 0.25 + 1e-12);
   out.extrapolation = prep.extrapolation;
-  out.terms = std::move(terms);
-  out.usedCells = std::move(usedCells);
+  out.terms = move(terms);
+  out.usedCells = move(usedCells);
   return out;
 }
 

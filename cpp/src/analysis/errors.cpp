@@ -4,13 +4,15 @@
 #include <cmath>
 #include <vector>
 
+using namespace std;
+
 namespace equipoly {
 
-std::vector<NodeResidual> computeNodeResiduals(
+vector<NodeResidual> computeNodeResiduals(
     const DifferenceTable& table,
     MethodId method,
     const StencilSelection& selection) {
-  std::vector<NodeResidual> residuals;
+  vector<NodeResidual> residuals;
   for (int i = selection.startIndex; i <= selection.endIndex; ++i) {
     if (i < 0 || static_cast<size_t>(i) >= table.nodes.size()) continue;
     const auto& node = table.nodes[static_cast<size_t>(i)];
@@ -26,13 +28,13 @@ ErrorReport computeErrorReport(
     const DifferenceTable& table,
     MethodId method,
     const StencilSelection& selection,
-    const std::vector<ReferenceSample>& referenceSamples) {
+    const vector<ReferenceSample>& referenceSamples) {
   ErrorReport report;
   report.nodeResiduals = computeNodeResiduals(table, method, selection);
 
   double maxNodeRes = 0.0;
   for (const auto& r : report.nodeResiduals) {
-    const double absR = std::abs(r.residual);
+    const double absR = abs(r.residual);
     if (absR > maxNodeRes) maxNodeRes = absR;
   }
   report.maxNodeResidual = maxNodeRes;
@@ -51,10 +53,10 @@ ErrorReport computeErrorReport(
     if (!res.ok) continue;
 
     const double signedError = sample.trueY - res.value;
-    const double absoluteError = std::abs(signedError);
-    std::optional<double> relError = std::nullopt;
-    if (std::abs(sample.trueY) > RELATIVE_ERROR_ZERO_GUARD) {
-      relError = absoluteError / std::abs(sample.trueY);
+    const double absoluteError = abs(signedError);
+    optional<double> relError = nullopt;
+    if (abs(sample.trueY) > RELATIVE_ERROR_ZERO_GUARD) {
+      relError = absoluteError / abs(sample.trueY);
     }
 
     sumAbs += absoluteError;
@@ -73,17 +75,17 @@ ErrorReport computeErrorReport(
   const double m = static_cast<double>(report.pointErrors.size());
   report.referenceAvailable = true;
   report.mae = sumAbs / m;
-  report.rmse = std::sqrt(sumSq / m);
+  report.rmse = sqrt(sumSq / m);
   report.maxError = maxErr;
   return report;
 }
 
-std::vector<DataPoint> applyNoiseDisturbance(
-    const std::vector<DataPoint>& points,
+vector<DataPoint> applyNoiseDisturbance(
+    const vector<DataPoint>& points,
     double amplitude,
-    const std::string& pattern,
+    const string& pattern,
     uint32_t seed) {
-  if (!std::isfinite(amplitude) || amplitude == 0.0) {
+  if (!isfinite(amplitude) || amplitude == 0.0) {
     return points;
   }
 
@@ -93,7 +95,7 @@ std::vector<DataPoint> applyNoiseDisturbance(
     return (static_cast<double>(state) / static_cast<double>(0xFFFFFFFFu)) * 2.0 - 1.0;
   };
 
-  std::vector<DataPoint> out;
+  vector<DataPoint> out;
   out.reserve(points.size());
   for (size_t idx = 0; idx < points.size(); ++idx) {
     const double delta = (pattern == "alternating")

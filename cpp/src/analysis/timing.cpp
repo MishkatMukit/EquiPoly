@@ -4,14 +4,16 @@
 
 #include <chrono>
 
+using namespace std;
+
 namespace equipoly {
 
 TimingReport benchmarkInterpolation(
     const ValidatedGrid& grid,
     MethodId method,
     const StencilSelection& selection,
-    const std::vector<double>& queryPoints) {
-  using Clock = std::chrono::high_resolution_clock;
+    const vector<double>& queryPoints) {
+  using Clock = chrono::high_resolution_clock;
 
   const auto tBuildStart = Clock::now();
   const auto table = buildDifferenceTable(grid);
@@ -29,9 +31,9 @@ TimingReport benchmarkInterpolation(
   const auto tEvalEnd = Clock::now();
 
   const double tableBuildMs =
-      std::chrono::duration<double, std::milli>(tBuildEnd - tBuildStart).count();
+      chrono::duration<double, milli>(tBuildEnd - tBuildStart).count();
   const double evalMs =
-      std::chrono::duration<double, std::milli>(tEvalEnd - tEvalStart).count();
+      chrono::duration<double, milli>(tEvalEnd - tEvalStart).count();
 
   return {method,
           static_cast<int>(grid.nodes.size()),

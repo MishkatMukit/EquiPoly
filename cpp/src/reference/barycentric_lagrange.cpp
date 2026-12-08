@@ -4,14 +4,16 @@
 #include <limits>
 #include <vector>
 
+using namespace std;
+
 namespace equipoly {
 
 double evaluateBarycentricLagrange(
-    const std::vector<DataPoint>& nodes,
+    const vector<DataPoint>& nodes,
     double x) {
   const size_t n = nodes.size();
-  if (n == 0 || !std::isfinite(x)) {
-    return std::numeric_limits<double>::quiet_NaN();
+  if (n == 0 || !isfinite(x)) {
+    return numeric_limits<double>::quiet_NaN();
   }
 
   for (size_t i = 0; i < n; ++i) {
@@ -20,7 +22,7 @@ double evaluateBarycentricLagrange(
     }
   }
 
-  std::vector<double> weights(n, 1.0);
+  vector<double> weights(n, 1.0);
   for (size_t j = 0; j < n; ++j) {
     double prod = 1.0;
     for (size_t k = 0; k < n; ++k) {

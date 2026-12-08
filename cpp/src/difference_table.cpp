@@ -4,13 +4,15 @@
 #include <string>
 #include <vector>
 
+using namespace std;
+
 namespace equipoly {
 
 namespace {
 
-std::string toSuperscript(int n) {
-  const std::string digits = std::to_string(n);
-  std::string out;
+string toSuperscript(int n) {
+  const string digits = to_string(n);
+  string out;
   for (char ch : digits) {
     switch (ch) {
       case '0': out += "⁰"; break;
@@ -29,9 +31,9 @@ std::string toSuperscript(int n) {
   return out;
 }
 
-std::string toSubscript(int n) {
-  const std::string digits = std::to_string(n);
-  std::string out;
+string toSubscript(int n) {
+  const string digits = to_string(n);
+  string out;
   for (char ch : digits) {
     switch (ch) {
       case '-': out += "₋"; break;
@@ -54,21 +56,21 @@ std::string toSubscript(int n) {
 
 } // namespace
 
-std::string formatDifferenceSymbol(
-    const std::string& op,
+string formatDifferenceSymbol(
+    const string& op,
     int order,
     int indexLabel) {
   return formatDifferenceSymbol(op, order, toSubscript(indexLabel));
 }
 
-std::string formatDifferenceSymbol(
-    const std::string& op,
+string formatDifferenceSymbol(
+    const string& op,
     int order,
-    const std::string& indexLabel) {
+    const string& indexLabel) {
   if (order == 0) {
     return "y" + indexLabel;
   }
-  const std::string sup = (order == 1) ? "" : toSuperscript(order);
+  const string sup = (order == 1) ? "" : toSuperscript(order);
   return op + sup + "y" + indexLabel;
 }
 
@@ -78,7 +80,7 @@ DifferenceTable buildDifferenceTable(const ValidatedGrid& grid) {
   table.h = grid.h;
   table.maxOrder = static_cast<int>(grid.nodes.size()) - 1;
 
-  std::vector<double> base;
+  vector<double> base;
   base.reserve(grid.nodes.size());
   for (const auto& pt : grid.nodes) {
     base.push_back(pt.y);
@@ -87,23 +89,23 @@ DifferenceTable buildDifferenceTable(const ValidatedGrid& grid) {
   table.forward.push_back(base);
   for (int k = 1; k <= table.maxOrder; ++k) {
     const auto& prev = table.forward[static_cast<size_t>(k - 1)];
-    std::vector<double> row;
+    vector<double> row;
     row.reserve(static_cast<size_t>(table.maxOrder - k + 1));
     for (int i = 0; i <= table.maxOrder - k; ++i) {
       row.push_back(prev[static_cast<size_t>(i + 1)] - prev[static_cast<size_t>(i)]);
     }
-    table.forward.push_back(std::move(row));
+    table.forward.push_back(move(row));
   }
 
   table.backward.push_back(base);
   for (int k = 1; k <= table.maxOrder; ++k) {
     const auto& prev = table.backward[static_cast<size_t>(k - 1)];
-    std::vector<double> row;
+    vector<double> row;
     row.reserve(static_cast<size_t>(table.maxOrder - k + 1));
     for (int offset = 0; offset <= table.maxOrder - k; ++offset) {
       row.push_back(prev[static_cast<size_t>(offset + 1)] - prev[static_cast<size_t>(offset)]);
     }
-    table.backward.push_back(std::move(row));
+    table.backward.push_back(move(row));
   }
 
   return table;
@@ -121,8 +123,8 @@ DifferenceLookupResult getForwardDiff(
     const DifferenceTable& table,
     int order,
     int globalIndex,
-    const std::string& displayIndex) {
-  const std::string symbol = formatDifferenceSymbol("Δ", order, displayIndex);
+    const string& displayIndex) {
+  const string symbol = formatDifferenceSymbol("Δ", order, displayIndex);
   if (order < 0 || order > table.maxOrder || globalIndex < 0 ||
       globalIndex > table.maxOrder - order) {
     return {false, 0.0, symbol, globalIndex, order};
@@ -144,8 +146,8 @@ DifferenceLookupResult getBackwardDiff(
     const DifferenceTable& table,
     int order,
     int globalIndex,
-    const std::string& displayIndex) {
-  const std::string symbol = formatDifferenceSymbol("∇", order, displayIndex);
+    const string& displayIndex) {
+  const string symbol = formatDifferenceSymbol("∇", order, displayIndex);
   if (order < 0 || order > table.maxOrder || globalIndex < order ||
       globalIndex > table.maxOrder) {
     return {false, 0.0, symbol, globalIndex, order};
@@ -159,14 +161,14 @@ DifferenceLookupResult getCentralDiff(
     const DifferenceTable& table,
     int order,
     double centerGlobalIndex,
-    const std::string& displayIndex) {
-  const long long twice = std::llround(centerGlobalIndex * 2.0);
-  const std::string symbol = formatDifferenceSymbol("δ", order, displayIndex);
-  if (order < 0 || std::abs(static_cast<double>(twice) / 2.0 - centerGlobalIndex) > 1e-9 ||
-      std::llabs(twice % 2) != (order % 2)) {
-    return {false, 0.0, symbol, static_cast<int>(std::llround(centerGlobalIndex - order / 2.0)), order};
+    const string& displayIndex) {
+  const long long twice = llround(centerGlobalIndex * 2.0);
+  const string symbol = formatDifferenceSymbol("δ", order, displayIndex);
+  if (order < 0 || abs(static_cast<double>(twice) / 2.0 - centerGlobalIndex) > 1e-9 ||
+      llabs(twice % 2) != (order % 2)) {
+    return {false, 0.0, symbol, static_cast<int>(llround(centerGlobalIndex - order / 2.0)), order};
   }
-  const int forwardIndex = static_cast<int>(std::llround(centerGlobalIndex - order / 2.0));
+  const int forwardIndex = static_cast<int>(llround(centerGlobalIndex - order / 2.0));
   auto res = getForwardDiff(table, order, forwardIndex, displayIndex);
   if (!res.found) {
     return {false, 0.0, symbol, forwardIndex, order};

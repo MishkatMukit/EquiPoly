@@ -5,6 +5,8 @@
 #include <string>
 #include <vector>
 
+using namespace std;
+
 namespace equipoly {
 
 InterpolationResult evaluateBessel(
@@ -17,16 +19,16 @@ InterpolationResult evaluateBessel(
       ParityRule{true, false, "Bessel"});
   if (!prep.ok) return prep.failure;
 
-  std::vector<TermBreakdown> terms;
-  std::vector<TableCellRef> usedCells;
+  vector<TermBreakdown> terms;
+  vector<TableCellRef> usedCells;
   double runningTotal = 0.0;
 
   for (int r = 0; r <= prep.degree; ++r) {
     double coefficientValue = 1.0;
-    std::string coefficientFormula = "1";
+    string coefficientFormula = "1";
     double differenceValue = 0.0;
-    std::string differenceSymbol = "(y₀ + y₁)/2";
-    std::vector<TableCellRef> termCells;
+    string differenceSymbol = "(y₀ + y₁)/2";
+    vector<TableCellRef> termCells;
 
     if (r == 0) {
       const auto y0Res = readStencilForwardDiff(
@@ -51,7 +53,7 @@ InterpolationResult evaluateBessel(
       if (!diffRes.found) return diffRes.failure;
 
       double prod = prep.u - 0.5;
-      std::string factors = "(u-\\tfrac{1}{2})";
+      string factors = "(u-\\tfrac{1}{2})";
       for (int j = -(m - 1); j <= m; ++j) {
         prod *= prep.u - static_cast<double>(j);
         factors += formatUShiftFactor(j);
@@ -60,7 +62,7 @@ InterpolationResult evaluateBessel(
       coefficientValue = prod / factorial(r);
       coefficientFormula =
           (r == 1) ? "(u-\\tfrac{1}{2})"
-                   : "\\frac{" + factors + "}{" + std::to_string(r) + "!}";
+                   : "\\frac{" + factors + "}{" + to_string(r) + "!}";
       differenceValue = diffRes.value;
       differenceSymbol = formatDifferenceSymbol("Δ", r, -m);
       termCells.push_back(diffRes.cell);
@@ -77,14 +79,14 @@ InterpolationResult evaluateBessel(
       if (!rightRes.found) return rightRes.failure;
 
       double prod = 1.0;
-      std::string factors;
+      string factors;
       for (int j = -(m - 1); j <= m; ++j) {
         prod *= prep.u - static_cast<double>(j);
         factors += formatUShiftFactor(j);
       }
 
       coefficientValue = prod / factorial(r);
-      coefficientFormula = "\\frac{" + factors + "}{" + std::to_string(r) + "!}";
+      coefficientFormula = "\\frac{" + factors + "}{" + to_string(r) + "!}";
       differenceValue = (leftRes.value + rightRes.value) / 2.0;
       differenceSymbol = "(" + formatDifferenceSymbol("Δ", r, -m) + " + " +
                          formatDifferenceSymbol("Δ", r, -m + 1) + ")/2";
@@ -104,7 +106,7 @@ InterpolationResult evaluateBessel(
                      differenceValue,
                      termValue,
                      runningTotal,
-                     std::move(termCells)});
+                     move(termCells)});
   }
 
   InterpolationResult out;
@@ -121,8 +123,8 @@ InterpolationResult evaluateBessel(
   out.optimalURange = "0.25 ≤ u ≤ 0.75";
   out.inOptimalURange = (prep.u >= 0.25 - 1e-12 && prep.u <= 0.75 + 1e-12);
   out.extrapolation = prep.extrapolation;
-  out.terms = std::move(terms);
-  out.usedCells = std::move(usedCells);
+  out.terms = move(terms);
+  out.usedCells = move(usedCells);
   return out;
 }
 

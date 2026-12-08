@@ -12,21 +12,22 @@
 #include <string>
 #include <vector>
 
+using namespace std;
 using json = nlohmann::json;
 using namespace equipoly;
 
 namespace {
 
 json safeNum(double v) {
-  return std::isfinite(v) ? json(v) : json(nullptr);
+  return isfinite(v) ? json(v) : json(nullptr);
 }
 
 double parseNumOrNaN(const json& val) {
   if (val.is_number()) return val.get<double>();
-  return std::numeric_limits<double>::quiet_NaN();
+  return numeric_limits<double>::quiet_NaN();
 }
 
-std::string methodToString(MethodId m) {
+string methodToString(MethodId m) {
   switch (m) {
     case MethodId::NewtonForward: return "newtonForward";
     case MethodId::NewtonBackward: return "newtonBackward";
@@ -38,7 +39,7 @@ std::string methodToString(MethodId m) {
   return "newtonForward";
 }
 
-std::string methodLabel(MethodId m) {
+string methodLabel(MethodId m) {
   switch (m) {
     case MethodId::NewtonForward: return "Newton Forward";
     case MethodId::NewtonBackward: return "Newton Backward";
@@ -50,7 +51,7 @@ std::string methodLabel(MethodId m) {
   return "Newton Forward";
 }
 
-MethodId stringToMethod(const std::string& s) {
+MethodId stringToMethod(const string& s) {
   if (s == "newtonBackward") return MethodId::NewtonBackward;
   if (s == "gaussForward") return MethodId::GaussForward;
   if (s == "gaussBackward") return MethodId::GaussBackward;
@@ -74,7 +75,7 @@ PrecisionMode parsePrecision(const json& j) {
   return PrecisionMode::Full;
 }
 
-json logsToJson(const std::vector<ValidationCheckLog>& logs) {
+json logsToJson(const vector<ValidationCheckLog>& logs) {
   json arr = json::array();
   for (const auto& l : logs) {
     arr.push_back({{"check", l.check}, {"passed", l.passed}, {"detail", l.detail}});
@@ -82,7 +83,7 @@ json logsToJson(const std::vector<ValidationCheckLog>& logs) {
   return arr;
 }
 
-json pointsToJson(const std::vector<DataPoint>& pts) {
+json pointsToJson(const vector<DataPoint>& pts) {
   json arr = json::array();
   for (const auto& p : pts) {
     arr.push_back({{"x", safeNum(p.x)}, {"y", safeNum(p.y)}});
@@ -211,25 +212,25 @@ json timingToJson(const TimingReport& t) {
 } // namespace
 
 int main() {
-  std::ios::sync_with_stdio(false);
-  std::cin.tie(nullptr);
+  ios::sync_with_stdio(false);
+  cin.tie(nullptr);
 
-  std::string rawInput((std::istreambuf_iterator<char>(std::cin)),
-                       std::istreambuf_iterator<char>());
+  string rawInput((istreambuf_iterator<char>(cin)),
+                  istreambuf_iterator<char>());
   if (rawInput.empty()) {
-    std::cout << json({{"ok", false}, {"error", "Empty stdin JSON input."}}).dump() << "\n";
+    cout << json({{"ok", false}, {"error", "Empty stdin JSON input."}}).dump() << "\n";
     return 1;
   }
 
   json req;
   try {
     req = json::parse(rawInput);
-  } catch (const std::exception& ex) {
-    std::cout << json({{"ok", false}, {"error", std::string("Invalid JSON: ") + ex.what()}}).dump() << "\n";
+  } catch (const exception& ex) {
+    cout << json({{"ok", false}, {"error", string("Invalid JSON: ") + ex.what()}}).dump() << "\n";
     return 1;
   }
 
-  std::vector<DataPoint> rawPoints;
+  vector<DataPoint> rawPoints;
   if (req.contains("rawPoints") && req["rawPoints"].is_array()) {
     for (const auto& item : req["rawPoints"]) {
       rawPoints.push_back({parseNumOrNaN(item.value("x", json(nullptr))),
@@ -266,7 +267,7 @@ int main() {
         {"comparisonRows", json::array()},
         {"curveData", nullptr},
     };
-    std::cout << resp.dump() << "\n";
+    cout << resp.dump() << "\n";
     return 0;
   }
 
@@ -276,8 +277,8 @@ int main() {
   const json stencilJson = req.value("stencil", json::object());
   const int reqStart = stencilJson.value("startIndex", 0);
   const int reqEnd = stencilJson.value("endIndex", maxIdx);
-  const int safeStart = std::max(0, std::min(reqStart, maxIdx));
-  const int safeEnd = std::max(safeStart, std::min(reqEnd, maxIdx));
+  const int safeStart = max(0, min(reqStart, maxIdx));
+  const int safeEnd = max(safeStart, min(reqEnd, maxIdx));
 
   StencilSelection safeStencil;
   safeStencil.startIndex = safeStart;
@@ -289,28 +290,28 @@ int main() {
   safeStencil.allowExtrapolation = stencilJson.value("allowExtrapolation", false);
 
   const MethodId primaryMethod =
-      stringToMethod(req.value("primaryMethod", std::string("stirling")));
+      stringToMethod(req.value("primaryMethod", string("stirling")));
   const double queryX = parseNumOrNaN(req.value("queryX", json(0.0)));
-  const int curveResolution = std::max(10, std::min(2000, req.value("curveResolution", 300)));
+  const int curveResolution = max(10, min(2000, req.value("curveResolution", 300)));
 
-  std::vector<MethodId> overlayMethods;
+  vector<MethodId> overlayMethods;
   if (req.contains("overlayMethods") && req["overlayMethods"].is_array()) {
     for (const auto& m : req["overlayMethods"]) {
       if (m.is_string()) {
-        overlayMethods.push_back(stringToMethod(m.get<std::string>()));
+        overlayMethods.push_back(stringToMethod(m.get<string>()));
       }
     }
   }
-  if (std::find(overlayMethods.begin(), overlayMethods.end(), primaryMethod) == overlayMethods.end()) {
+  if (find(overlayMethods.begin(), overlayMethods.end(), primaryMethod) == overlayMethods.end()) {
     overlayMethods.insert(overlayMethods.begin(), primaryMethod);
   }
 
-  std::vector<ReferenceSample> referenceSamples;
+  vector<ReferenceSample> referenceSamples;
   if (req.contains("referenceSamples") && req["referenceSamples"].is_array()) {
     for (const auto& s : req["referenceSamples"]) {
       const double t = parseNumOrNaN(s.value("t", json(nullptr)));
       const double trueY = parseNumOrNaN(s.value("trueY", json(nullptr)));
-      if (std::isfinite(t) && std::isfinite(trueY)) {
+      if (isfinite(t) && isfinite(trueY)) {
         referenceSamples.push_back({t, trueY});
       }
     }
@@ -319,13 +320,13 @@ int main() {
   const auto primaryResult =
       evaluateInterpolation(primaryMethod, table, queryX, safeStencil);
 
-  const std::vector<MethodId> allMethods = {
+  const vector<MethodId> allMethods = {
       MethodId::NewtonForward, MethodId::NewtonBackward,
       MethodId::GaussForward,  MethodId::GaussBackward,
       MethodId::Stirling,      MethodId::Bessel,
   };
 
-  std::vector<double> benchQueries;
+  vector<double> benchQueries;
   if (!referenceSamples.empty()) {
     for (const auto& s : referenceSamples) benchQueries.push_back(s.t);
   } else {
@@ -346,24 +347,23 @@ int main() {
     });
   }
 
-  // Batched curve sampling for PlotPanel
   const double stencilMin = validation.grid.nodes[static_cast<size_t>(safeStart)].x;
   const double stencilMax = validation.grid.nodes[static_cast<size_t>(safeEnd)].x;
   const double dataMin = validation.grid.nodes.front().x;
   const double dataMax = validation.grid.nodes.back().x;
 
   double minX = safeStencil.allowExtrapolation
-                    ? std::min(dataMin, std::isfinite(queryX) ? queryX : dataMin)
+                    ? min(dataMin, isfinite(queryX) ? queryX : dataMin)
                     : stencilMin;
   double maxX = safeStencil.allowExtrapolation
-                    ? std::max(dataMax, std::isfinite(queryX) ? queryX : dataMax)
+                    ? max(dataMax, isfinite(queryX) ? queryX : dataMax)
                     : stencilMax;
   if (maxX <= minX) {
     minX -= 0.5;
     maxX += 0.5;
   }
 
-  std::vector<double> xs;
+  vector<double> xs;
   xs.reserve(static_cast<size_t>(curveResolution));
   for (int i = 0; i < curveResolution; ++i) {
     xs.push_back(minX + (static_cast<double>(i) * (maxX - minX)) /
@@ -376,7 +376,7 @@ int main() {
     bool anyOk = false;
     for (double xVal : xs) {
       const auto r = evaluateInterpolation(m, table, xVal, safeStencil);
-      if (r.ok && std::isfinite(r.value)) {
+      if (r.ok && isfinite(r.value)) {
         ys.push_back(r.value);
         anyOk = true;
       } else {
@@ -427,6 +427,6 @@ int main() {
         {"series", seriesJson}}},
   };
 
-  std::cout << resp.dump() << "\n";
+  cout << resp.dump() << "\n";
   return 0;
 }

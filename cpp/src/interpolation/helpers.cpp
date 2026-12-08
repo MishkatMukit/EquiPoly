@@ -5,22 +5,24 @@
 #include <cmath>
 #include <sstream>
 
+using namespace std;
+
 namespace equipoly {
 
 namespace {
 
-std::string fmtNum(double v) {
-  std::ostringstream oss;
+string fmtNum(double v) {
+  ostringstream oss;
   oss << v;
   return oss.str();
 }
 
 InterpolationResult makeFailure(
     MethodId method,
-    const std::string& errorCode,
-    const std::string& errorMessage,
-    std::optional<ExtrapolationStatus> extrap = std::nullopt,
-    std::optional<MissingDifferenceInfo> missing = std::nullopt) {
+    const string& errorCode,
+    const string& errorMessage,
+    optional<ExtrapolationStatus> extrap = nullopt,
+    optional<MissingDifferenceInfo> missing = nullopt) {
   InterpolationResult res;
   res.ok = false;
   res.method = method;
@@ -56,10 +58,10 @@ ExtrapolationStatus evaluateExtrapolationStatus(
   const double stencilMax = table.nodes[static_cast<size_t>(endIndex)].x;
   const double dataMin = table.nodes.front().x;
   const double dataMax = table.nodes.back().x;
-  const double eps = 1e-12 * std::max(1.0, std::abs(table.h));
+  const double eps = 1e-12 * max(1.0, abs(table.h));
 
   if (x >= stencilMin - eps && x <= stencilMax + eps) {
-    return {false, "inside-stencil", std::nullopt};
+    return {false, "inside-stencil", nullopt};
   }
 
   if (x >= dataMin - eps && x <= dataMax + eps) {
@@ -81,12 +83,12 @@ PreparedStencilContext prepareStencil(
     MethodId method,
     double x,
     const StencilSelection& selection,
-    const std::function<int(int, int)>& defaultAnchorFn,
+    const function<int(int, int)>& defaultAnchorFn,
     const ParityRule& parityRule) {
   PreparedStencilContext ctx;
   ctx.method = method;
 
-  if (!std::isfinite(x)) {
+  if (!isfinite(x)) {
     ctx.failure = makeFailure(method, "NON_FINITE_QUERY",
                               "Query x must be a finite number.");
     return ctx;
@@ -100,10 +102,10 @@ PreparedStencilContext prepareStencil(
   if (startIndex < 0 || endIndex > table.maxOrder || endIndex - startIndex < 1) {
     ctx.failure = makeFailure(
         method, "INVALID_STENCIL",
-        "Stencil [" + std::to_string(startIndex) + ".." +
-            std::to_string(endIndex) +
+        "Stencil [" + to_string(startIndex) + ".." +
+            to_string(endIndex) +
             "] must be a valid contiguous range of at least 2 nodes within [0.." +
-            std::to_string(table.maxOrder) + "].");
+            to_string(table.maxOrder) + "].");
     return ctx;
   }
 
@@ -115,8 +117,8 @@ PreparedStencilContext prepareStencil(
           method, "PARITY_MISMATCH",
           parityRule.methodLabel +
               " requires an even stencil node count for two symmetric middle nodes (received " +
-              std::to_string(stencilLength) + " nodes [" +
-              std::to_string(startIndex) + ".." + std::to_string(endIndex) +
+              to_string(stencilLength) + " nodes [" +
+              to_string(startIndex) + ".." + to_string(endIndex) +
               "]).");
       return ctx;
     }
@@ -125,8 +127,8 @@ PreparedStencilContext prepareStencil(
           method, "PARITY_MISMATCH",
           parityRule.methodLabel +
               " requires an odd stencil node count for a unique central node (received " +
-              std::to_string(stencilLength) + " nodes [" +
-              std::to_string(startIndex) + ".." + std::to_string(endIndex) +
+              to_string(stencilLength) + " nodes [" +
+              to_string(startIndex) + ".." + to_string(endIndex) +
               "]).");
       return ctx;
     }
@@ -136,10 +138,10 @@ PreparedStencilContext prepareStencil(
   if (degree < 0 || degree > maxDegree) {
     ctx.failure = makeFailure(
         method, "INVALID_DEGREE",
-        "Degree k=" + std::to_string(degree) + " is invalid for a " +
-            std::to_string(stencilLength) +
+        "Degree k=" + to_string(degree) + " is invalid for a " +
+            to_string(stencilLength) +
             "-node stencil (must satisfy 0 <= k <= " +
-            std::to_string(maxDegree) + ").");
+            to_string(maxDegree) + ").");
     return ctx;
   }
 
@@ -162,9 +164,9 @@ PreparedStencilContext prepareStencil(
   if (anchorGlobalIndex < startIndex || anchorGlobalIndex > endIndex) {
     ctx.failure = makeFailure(
         method, "INVALID_STENCIL",
-        "Anchor index " + std::to_string(anchorGlobalIndex) +
+        "Anchor index " + to_string(anchorGlobalIndex) +
             " must lie inside the active stencil [" +
-            std::to_string(startIndex) + ".." + std::to_string(endIndex) + "].");
+            to_string(startIndex) + ".." + to_string(endIndex) + "].");
     return ctx;
   }
 
@@ -192,7 +194,7 @@ StencilDiffReadResult readStencilForwardDiff(
     int localDisplayIndex,
     int stencilStart,
     int stencilEnd) {
-  const std::string symbol = formatDifferenceSymbol("Δ", order, localDisplayIndex);
+  const string symbol = formatDifferenceSymbol("Δ", order, localDisplayIndex);
   const auto res = getForwardDiff(table, order, globalIndex, localDisplayIndex);
   const bool insideStencil =
       (globalIndex >= stencilStart) && (globalIndex + order <= stencilEnd);
@@ -200,17 +202,17 @@ StencilDiffReadResult readStencilForwardDiff(
   if (!res.found || !insideStencil) {
     MissingDifferenceInfo missing{
         order, symbol, globalIndex,
-        "Required for order k=" + std::to_string(order) + " inside stencil [" +
-            std::to_string(stencilStart) + ".." + std::to_string(stencilEnd) + "]."};
+        "Required for order k=" + to_string(order) + " inside stencil [" +
+            to_string(stencilStart) + ".." + to_string(stencilEnd) + "]."};
     return {false, 0.0, {},
             makeFailure(method, "MISSING_DIFFERENCE",
                         "Missing required difference " + symbol +
-                            " (requires nodes [" + std::to_string(globalIndex) +
-                            ".." + std::to_string(globalIndex + order) +
+                            " (requires nodes [" + to_string(globalIndex) +
+                            ".." + to_string(globalIndex + order) +
                             "], outside active stencil [" +
-                            std::to_string(stencilStart) + ".." +
-                            std::to_string(stencilEnd) + "]).",
-                        std::nullopt, missing)};
+                            to_string(stencilStart) + ".." +
+                            to_string(stencilEnd) + "]).",
+                        nullopt, missing)};
   }
 
   return {true, res.value, {"forward", order, globalIndex}, {}};
@@ -221,10 +223,10 @@ StencilDiffReadResult readStencilBackwardDiff(
     MethodId method,
     int order,
     int globalIndex,
-    const std::string& localDisplayIndex,
+    const string& localDisplayIndex,
     int stencilStart,
     int stencilEnd) {
-  const std::string symbol = formatDifferenceSymbol("∇", order, localDisplayIndex);
+  const string symbol = formatDifferenceSymbol("∇", order, localDisplayIndex);
   const auto res = getBackwardDiff(table, order, globalIndex, localDisplayIndex);
   const bool insideStencil =
       (globalIndex - order >= stencilStart) && (globalIndex <= stencilEnd);
@@ -232,27 +234,27 @@ StencilDiffReadResult readStencilBackwardDiff(
   if (!res.found || !insideStencil) {
     MissingDifferenceInfo missing{
         order, symbol, globalIndex,
-        "Required for order k=" + std::to_string(order) + " inside stencil [" +
-            std::to_string(stencilStart) + ".." + std::to_string(stencilEnd) + "]."};
+        "Required for order k=" + to_string(order) + " inside stencil [" +
+            to_string(stencilStart) + ".." + to_string(stencilEnd) + "]."};
     return {false, 0.0, {},
             makeFailure(method, "MISSING_DIFFERENCE",
                         "Missing required difference " + symbol +
                             " (requires nodes [" +
-                            std::to_string(globalIndex - order) + ".." +
-                            std::to_string(globalIndex) +
+                            to_string(globalIndex - order) + ".." +
+                            to_string(globalIndex) +
                             "], outside active stencil [" +
-                            std::to_string(stencilStart) + ".." +
-                            std::to_string(stencilEnd) + "]).",
-                        std::nullopt, missing)};
+                            to_string(stencilStart) + ".." +
+                            to_string(stencilEnd) + "]).",
+                        nullopt, missing)};
   }
 
   return {true, res.value, {"backward", order, globalIndex}, {}};
 }
 
-std::string formatUShiftFactor(int shift) {
+string formatUShiftFactor(int shift) {
   if (shift == 0) return "u";
-  if (shift > 0) return "(u-" + std::to_string(shift) + ")";
-  return "(u+" + std::to_string(std::abs(shift)) + ")";
+  if (shift > 0) return "(u-" + to_string(shift) + ")";
+  return "(u+" + to_string(abs(shift)) + ")";
 }
 
 } // namespace equipoly

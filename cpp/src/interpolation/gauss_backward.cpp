@@ -6,6 +6,8 @@
 #include <string>
 #include <vector>
 
+using namespace std;
+
 namespace equipoly {
 
 InterpolationResult evaluateGaussBackward(
@@ -19,11 +21,11 @@ InterpolationResult evaluateGaussBackward(
       });
   if (!prep.ok) return prep.failure;
 
-  std::vector<TermBreakdown> terms;
-  std::vector<TableCellRef> usedCells;
+  vector<TermBreakdown> terms;
+  vector<TableCellRef> usedCells;
   double runningTotal = 0.0;
   double uProduct = 1.0;
-  std::deque<std::string> factors;
+  deque<string> factors;
 
   for (int r = 0; r <= prep.degree; ++r) {
     const int localOffset = -((r + 1) / 2);
@@ -33,7 +35,7 @@ InterpolationResult evaluateGaussBackward(
     if (!diffRes.found) return diffRes.failure;
 
     double coefficientValue = 1.0;
-    std::string coefficientFormula = "1";
+    string coefficientFormula = "1";
     if (r >= 1) {
       if (r == 1) {
         uProduct *= prep.u;
@@ -51,9 +53,9 @@ InterpolationResult evaluateGaussBackward(
       if (r == 1) {
         coefficientFormula = "u";
       } else {
-        std::string num;
+        string num;
         for (const auto& f : factors) num += f;
-        coefficientFormula = "\\frac{" + num + "}{" + std::to_string(r) + "!}";
+        coefficientFormula = "\\frac{" + num + "}{" + to_string(r) + "!}";
       }
     }
 
@@ -86,8 +88,8 @@ InterpolationResult evaluateGaussBackward(
   out.optimalURange = "-1 < u < 0";
   out.inOptimalURange = (prep.u > -1.0 && prep.u < 0.0);
   out.extrapolation = prep.extrapolation;
-  out.terms = std::move(terms);
-  out.usedCells = std::move(usedCells);
+  out.terms = move(terms);
+  out.usedCells = move(usedCells);
   return out;
 }
 

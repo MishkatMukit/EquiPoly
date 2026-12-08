@@ -1,5 +1,7 @@
 #include "equipoly/interpolation.hpp"
 
+using namespace std;
+
 namespace equipoly {
 
 InterpolationResult evaluateInterpolation(
