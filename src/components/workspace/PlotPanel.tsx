@@ -28,6 +28,18 @@ const METHOD_COLORS: Record<MethodId, string> = {
   bessel: "#4338ca",
 };
 
+interface LegendSwatch {
+  readonly kind: "line" | "dashed" | "dot" | "ring" | "diamond" | "cross";
+  readonly color: string;
+}
+
+interface PlotSeriesItem {
+  readonly id: string;
+  readonly label: string;
+  readonly swatch: LegendSwatch;
+  readonly trace: Plotly.Data;
+}
+
 interface PlotPanelProps {
   readonly table: DifferenceTable | null;
   readonly primaryMethod: MethodId;
@@ -39,6 +51,55 @@ interface PlotPanelProps {
   readonly compiledReference: ((x: number) => number) | null;
   readonly heldOutSamples: readonly ReferenceSample[];
   readonly comparisonRows: readonly MethodComparisonRow[];
+}
+
+function SeriesSwatch({ swatch }: { swatch: LegendSwatch }) {
+  switch (swatch.kind) {
+    case "line":
+      return (
+        <span
+          className="inline-block h-0.5 w-3.5 shrink-0 rounded-full"
+          style={{ backgroundColor: swatch.color }}
+        />
+      );
+    case "dashed":
+      return (
+        <span
+          className="inline-block h-0 w-3.5 shrink-0 border-t-2 border-dashed"
+          style={{ borderColor: swatch.color }}
+        />
+      );
+    case "dot":
+      return (
+        <span
+          className="inline-block h-2.5 w-2.5 shrink-0 rounded-full"
+          style={{ backgroundColor: swatch.color }}
+        />
+      );
+    case "ring":
+      return (
+        <span
+          className="inline-block h-2.5 w-2.5 shrink-0 rounded-full border-2 bg-transparent"
+          style={{ borderColor: swatch.color }}
+        />
+      );
+    case "diamond":
+      return (
+        <span
+          className="inline-block h-2 w-2 shrink-0 rotate-45 border-2 bg-transparent"
+          style={{ borderColor: swatch.color }}
+        />
+      );
+    case "cross":
+      return (
+        <span
+          className="inline-flex h-3 w-3 shrink-0 items-center justify-center font-mono text-xs font-bold leading-none"
+          style={{ color: swatch.color }}
+        >
+          ×
+        </span>
+      );
+  }
 }
 
 export function PlotPanel({
@@ -60,6 +121,9 @@ export function PlotPanel({
   const [viewMode, setViewMode] = useState<"curve" | "error">("curve");
   const [errorKind, setErrorKind] = useState<"signed" | "absolute">("signed");
   const [plotlyReady, setPlotlyReady] = useState<boolean>(false);
+  const [hiddenIds, setHiddenIds] = useState<ReadonlySet<string>>(
+    () => new Set()
+  );
 
   const hasReference =
     compiledReference !== null || heldOutSamples.length > 0;
@@ -76,7 +140,7 @@ export function PlotPanel({
     };
   }, []);
 
-  const curveData = useMemo(() => {
+  const curveGeometry = useMemo(() => {
     if (!table) return null;
     const nodes = table.nodes;
     const stencilMin = nodes[stencil.startIndex]?.x ?? nodes[0]?.x ?? 0;
@@ -107,30 +171,85 @@ export function PlotPanel({
       ? overlayMethods
       : [primaryMethod, ...overlayMethods];
 
-    return {
-      xs,
-      minX,
-      maxX,
-      stencilMin,
-      stencilMax,
-      methodsToPlot,
-    };
+    return { xs, minX, maxX, stencilMin, stencilMax, methodsToPlot };
   }, [table, stencil, queryX, curveResolution, overlayMethods, primaryMethod]);
 
-  useEffect(() => {
-    const Plotly = plotlyModuleRef.current;
-    const el = plotRef.current;
-    if (!plotlyReady || !Plotly || !el || !table || !curveData) return;
-
-    const traces: Plotly.Data[] = [];
-    const shapes: Partial<Plotly.Shape>[] = [];
+  const seriesItems = useMemo<PlotSeriesItem[]>(() => {
+    if (!table || !curveGeometry) return [];
+    const items: PlotSeriesItem[] = [];
 
     if (viewMode === "curve") {
+      if (compiledReference) {
+        const refY = curveGeometry.xs.map((x) => {
+          const v = compiledReference(x);
+          return Number.isFinite(v) ? v : null;
+        });
+        items.push({
+          id: "ref-fx",
+          label: "True f(x)",
+          swatch: { kind: "dashed", color: "#64748b" },
+          trace: {
+            x: curveGeometry.xs,
+            y: refY,
+            type: "scatter",
+            mode: "lines",
+            name: "True f(x)",
+            line: { color: "#64748b", width: 2, dash: "dash" },
+          },
+        });
+      }
+
+      if (heldOutSamples.length > 0) {
+        items.push({
+          id: "held-out",
+          label: "Held-out truth",
+          swatch: { kind: "diamond", color: "#16a34a" },
+          trace: {
+            x: heldOutSamples.map((s) => s.t),
+            y: heldOutSamples.map((s) => s.trueY),
+            type: "scatter",
+            mode: "markers",
+            name: "Held-out truth",
+            marker: {
+              color: "#16a34a",
+              size: 8,
+              symbol: "diamond-open",
+              line: { width: 2, color: "#16a34a" },
+            },
+          },
+        });
+      }
+
+      for (const method of curveGeometry.methodsToPlot) {
+        const ys = curveGeometry.xs.map((x) => {
+          const r = evaluateInterpolation(method, table, x, stencil);
+          return r.ok && Number.isFinite(r.value) ? r.value : null;
+        });
+        if (ys.some((v) => v !== null)) {
+          const color = METHOD_COLORS[method];
+          items.push({
+            id: `method:${method}`,
+            label: METHOD_LABELS[method],
+            swatch: { kind: "line", color },
+            trace: {
+              x: curveGeometry.xs,
+              y: ys,
+              type: "scatter",
+              mode: "lines",
+              name: METHOD_LABELS[method],
+              line: {
+                color,
+                width: method === primaryMethod ? 2.5 : 1.75,
+              },
+            },
+          });
+        }
+      }
+
       const inactiveX: number[] = [];
       const inactiveY: number[] = [];
       const activeX: number[] = [];
       const activeY: number[] = [];
-
       table.nodes.forEach((pt, idx) => {
         if (idx >= stencil.startIndex && idx <= stencil.endIndex) {
           activeX.push(pt.x);
@@ -141,165 +260,167 @@ export function PlotPanel({
         }
       });
 
-      if (compiledReference) {
-        const refY = curveData.xs.map((x) => {
-          const v = compiledReference(x);
-          return Number.isFinite(v) ? v : null;
-        });
-        traces.push({
-          x: curveData.xs,
-          y: refY,
-          type: "scatter",
-          mode: "lines",
-          name: "True f(x)",
-          line: { color: "#64748b", width: 2, dash: "dash" },
-        });
-      }
-
-      if (heldOutSamples.length > 0) {
-        traces.push({
-          x: heldOutSamples.map((s) => s.t),
-          y: heldOutSamples.map((s) => s.trueY),
-          type: "scatter",
-          mode: "markers",
-          name: "Held-out ground truth",
-          marker: {
-            color: "#16a34a",
-            size: 8,
-            symbol: "diamond-open",
-            line: { width: 2, color: "#16a34a" },
+      if (inactiveX.length > 0) {
+        items.push({
+          id: "nodes-inactive",
+          label: "Outside stencil",
+          swatch: { kind: "dot", color: "#94a3b8" },
+          trace: {
+            x: inactiveX,
+            y: inactiveY,
+            type: "scatter",
+            mode: "markers",
+            name: "Outside stencil",
+            marker: { color: "#94a3b8", size: 7 },
           },
         });
       }
 
-      for (const method of curveData.methodsToPlot) {
-        const ys: (number | null)[] = curveData.xs.map((x) => {
-          const r = evaluateInterpolation(method, table, x, stencil);
-          return r.ok && Number.isFinite(r.value) ? r.value : null;
-        });
-        if (ys.some((v) => v !== null)) {
-          traces.push({
-            x: curveData.xs,
-            y: ys,
-            type: "scatter",
-            mode: "lines",
-            name: METHOD_LABELS[method],
-            line: {
-              color: METHOD_COLORS[method],
-              width: method === primaryMethod ? 2.5 : 1.75,
-            },
-          });
-        }
-      }
-
-      if (inactiveX.length > 0) {
-        traces.push({
-          x: inactiveX,
-          y: inactiveY,
+      items.push({
+        id: "nodes-active",
+        label: "Active stencil nodes",
+        swatch: { kind: "dot", color: "#111827" },
+        trace: {
+          x: activeX,
+          y: activeY,
           type: "scatter",
           mode: "markers",
-          name: "Dataset nodes (outside stencil)",
-          marker: { color: "#94a3b8", size: 7 },
-        });
-      }
-
-      traces.push({
-        x: activeX,
-        y: activeY,
-        type: "scatter",
-        mode: "markers",
-        name: "Active stencil nodes",
-        marker: {
-          color: "#111827",
-          size: 9,
-          line: { color: "#ffffff", width: 1.5 },
+          name: "Active stencil nodes",
+          marker: {
+            color: "#111827",
+            size: 9,
+            line: { color: "#ffffff", width: 1.5 },
+          },
         },
       });
 
       if (primaryResult?.ok) {
-        traces.push({
-          x: [primaryResult.anchorX],
-          y: [table.nodes[primaryResult.anchorGlobalIndex]?.y ?? 0],
-          type: "scatter",
-          mode: "markers",
-          name: "Anchor node xₐ",
-          marker: {
-            color: "#ffffff",
-            size: 12,
-            symbol: "circle-open",
-            line: { color: "#1d4ed8", width: 2.5 },
+        items.push({
+          id: "anchor",
+          label: "Anchor xₐ",
+          swatch: { kind: "ring", color: "#1d4ed8" },
+          trace: {
+            x: [primaryResult.anchorX],
+            y: [table.nodes[primaryResult.anchorGlobalIndex]?.y ?? 0],
+            type: "scatter",
+            mode: "markers",
+            name: "Anchor xₐ",
+            marker: {
+              color: "#1d4ed8",
+              size: 13,
+              symbol: "circle-open",
+              line: { color: "#1d4ed8", width: 2.5 },
+            },
           },
         });
 
-        traces.push({
-          x: [primaryResult.x],
-          y: [primaryResult.value],
-          type: "scatter",
-          mode: "markers",
-          name: `Query P(${Number(primaryResult.x.toPrecision(4))})`,
-          marker: {
-            color: "#dc2626",
-            size: 11,
-            symbol: "x",
+        const qLabel = `Query P(${Number(primaryResult.x.toPrecision(4))})`;
+        items.push({
+          id: "query",
+          label: qLabel,
+          swatch: { kind: "cross", color: "#dc2626" },
+          trace: {
+            x: [primaryResult.x],
+            y: [primaryResult.value],
+            type: "scatter",
+            mode: "markers",
+            name: qLabel,
+            marker: {
+              color: "#dc2626",
+              size: 11,
+              symbol: "x",
+            },
           },
         });
-      }
-
-      if (stencil.allowExtrapolation) {
-        if (curveData.minX < curveData.stencilMin) {
-          shapes.push({
-            type: "rect",
-            xref: "x",
-            yref: "paper",
-            x0: curveData.minX,
-            x1: curveData.stencilMin,
-            y0: 0,
-            y1: 1,
-            fillcolor: "rgba(217, 119, 6, 0.08)",
-            line: { width: 0 },
-          });
-        }
-        if (curveData.maxX > curveData.stencilMax) {
-          shapes.push({
-            type: "rect",
-            xref: "x",
-            yref: "paper",
-            x0: curveData.stencilMax,
-            x1: curveData.maxX,
-            y0: 0,
-            y1: 1,
-            fillcolor: "rgba(217, 119, 6, 0.08)",
-            line: { width: 0 },
-          });
-        }
       }
     } else if (hasReference) {
       for (const row of comparisonRows) {
         if (
-          !curveData.methodsToPlot.includes(row.method) ||
+          !curveGeometry.methodsToPlot.includes(row.method) ||
           !row.errorReport.referenceAvailable
         ) {
           continue;
         }
-        traces.push({
-          x: row.errorReport.pointErrors.map((e) => e.t),
-          y: row.errorReport.pointErrors.map((e) =>
-            errorKind === "signed" ? e.signedError : e.absoluteError
-          ),
-          type: "scatter",
-          mode: heldOutSamples.length > 0 ? "lines+markers" : "lines",
-          name: METHOD_LABELS[row.method],
-          line: {
-            color: METHOD_COLORS[row.method],
-            width: row.method === primaryMethod ? 2.5 : 1.75,
+        const color = METHOD_COLORS[row.method];
+        items.push({
+          id: `method:${row.method}`,
+          label: METHOD_LABELS[row.method],
+          swatch: { kind: "line", color },
+          trace: {
+            x: row.errorReport.pointErrors.map((e) => e.t),
+            y: row.errorReport.pointErrors.map((e) =>
+              errorKind === "signed" ? e.signedError : e.absoluteError
+            ),
+            type: "scatter",
+            mode: heldOutSamples.length > 0 ? "lines+markers" : "lines",
+            name: METHOD_LABELS[row.method],
+            line: {
+              color,
+              width: row.method === primaryMethod ? 2.5 : 1.75,
+            },
           },
+        });
+      }
+    }
+
+    return items;
+  }, [
+    table,
+    curveGeometry,
+    viewMode,
+    errorKind,
+    stencil,
+    primaryMethod,
+    primaryResult,
+    compiledReference,
+    heldOutSamples,
+    comparisonRows,
+    hasReference,
+  ]);
+
+  useEffect(() => {
+    const Plotly = plotlyModuleRef.current;
+    const el = plotRef.current;
+    if (!plotlyReady || !Plotly || !el || !table || !curveGeometry) return;
+
+    const visibleTraces: Plotly.Data[] = seriesItems
+      .filter((item) => !hiddenIds.has(item.id))
+      .map((item) => item.trace);
+
+    const shapes: Partial<Plotly.Shape>[] = [];
+    if (viewMode === "curve" && stencil.allowExtrapolation) {
+      if (curveGeometry.minX < curveGeometry.stencilMin) {
+        shapes.push({
+          type: "rect",
+          xref: "x",
+          yref: "paper",
+          x0: curveGeometry.minX,
+          x1: curveGeometry.stencilMin,
+          y0: 0,
+          y1: 1,
+          fillcolor: "rgba(217, 119, 6, 0.08)",
+          line: { width: 0 },
+        });
+      }
+      if (curveGeometry.maxX > curveGeometry.stencilMax) {
+        shapes.push({
+          type: "rect",
+          xref: "x",
+          yref: "paper",
+          x0: curveGeometry.stencilMax,
+          x1: curveGeometry.maxX,
+          y0: 0,
+          y1: 1,
+          fillcolor: "rgba(217, 119, 6, 0.08)",
+          line: { width: 0 },
         });
       }
     }
 
     const layout: Partial<Plotly.Layout> = {
       autosize: true,
-      margin: { l: 56, r: 20, t: 18, b: 46 },
+      showlegend: false,
+      margin: { l: 56, r: 20, t: 30, b: 46 },
       paper_bgcolor: "#ffffff",
       plot_bgcolor: "#ffffff",
       font: {
@@ -324,19 +445,11 @@ export function PlotPanel({
         gridcolor: "rgba(17, 24, 39, 0.08)",
         zerolinecolor: "rgba(17, 24, 39, 0.16)",
       },
-      legend: {
-        orientation: "h",
-        yanchor: "bottom",
-        y: 1.02,
-        xanchor: "left",
-        x: 0,
-        font: { size: 11 },
-      },
       shapes,
       hovermode: "closest",
     };
 
-    Plotly.react(el, traces, layout, {
+    Plotly.react(el, visibleTraces, layout, {
       responsive: true,
       displaylogo: false,
       modeBarButtonsToRemove: ["lasso2d", "select2d"],
@@ -344,17 +457,25 @@ export function PlotPanel({
   }, [
     plotlyReady,
     table,
-    curveData,
+    curveGeometry,
+    seriesItems,
+    hiddenIds,
     viewMode,
     errorKind,
-    stencil,
-    primaryMethod,
-    primaryResult,
-    compiledReference,
-    heldOutSamples,
-    comparisonRows,
-    hasReference,
+    stencil.allowExtrapolation,
   ]);
+
+  function toggleSeries(id: string) {
+    setHiddenIds((prev) => {
+      const next = new Set(prev);
+      if (next.has(id)) {
+        next.delete(id);
+      } else {
+        next.add(id);
+      }
+      return next;
+    });
+  }
 
   async function handleExportPng() {
     const Plotly = plotlyModuleRef.current;
@@ -434,7 +555,7 @@ export function PlotPanel({
         </div>
       </CardHeader>
 
-      <CardContent>
+      <CardContent className="space-y-2">
         {!table ? (
           <div className="flex h-[340px] items-center justify-center rounded-md border border-dashed text-xs text-muted-foreground">
             Provide a valid equally spaced dataset to render the plot.
@@ -445,7 +566,38 @@ export function PlotPanel({
             enter a reference function f(x) in the Data panel.
           </div>
         ) : (
-          <div ref={plotRef} className="h-[360px] w-full" />
+          <>
+            {seriesItems.length > 0 && (
+              <div
+                className="flex flex-wrap items-center gap-1.5"
+                role="group"
+                aria-label="Plot series toggles"
+              >
+                {seriesItems.map((item) => {
+                  const active = !hiddenIds.has(item.id);
+                  return (
+                    <button
+                      key={item.id}
+                      type="button"
+                      aria-pressed={active}
+                      onClick={() => toggleSeries(item.id)}
+                      className={`inline-flex h-7 items-center gap-1.5 rounded-md border px-2.5 text-xs transition-colors ${
+                        active
+                          ? "border-border bg-card text-foreground hover:bg-secondary/60"
+                          : "border-border/60 bg-secondary/40 text-muted-foreground opacity-55 hover:opacity-80"
+                      }`}
+                    >
+                      <SeriesSwatch swatch={item.swatch} />
+                      <span className={active ? "" : "line-through"}>
+                        {item.label}
+                      </span>
+                    </button>
+                  );
+                })}
+              </div>
+            )}
+            <div ref={plotRef} className="h-[360px] w-full" />
+          </>
         )}
       </CardContent>
     </Card>
