@@ -23,9 +23,10 @@ import {
 } from "@/core";
 import { compileMathExpression } from "@/lib/mathExpr";
 import { DEMO_PRESETS } from "@/lib/presets";
+import { LearningNotesDrawer } from "@/components/analysis/LearningNotesDrawer";
 import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
-import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card";
+import { AnalysisPanel } from "@/components/workspace/AnalysisPanel";
 import { ControlsPanel } from "@/components/workspace/ControlsPanel";
 import { DataPanel } from "@/components/workspace/DataPanel";
 
@@ -355,20 +356,21 @@ export function InterpolationWorkspace() {
             comparisonRows={comparisonRows}
           />
 
-          <Card>
-            <CardHeader className="pb-3">
-              <CardTitle className="text-sm font-medium">
-                4. Analysis ({comparisonRows.length} methods evaluated)
-              </CardTitle>
-            </CardHeader>
-            <CardContent className="text-xs text-muted-foreground">
-              {notesOpen
-                ? "Formula notes panel requested."
-                : "Term breakdown, difference tables, error metrics, and isolated timings mount here."}
-            </CardContent>
-          </Card>
+          <AnalysisPanel
+            table={table}
+            primaryMethod={primaryMethod}
+            stencil={safeStencil}
+            primaryResult={primaryResult}
+            comparisonRows={comparisonRows}
+          />
         </section>
       </main>
+
+      <LearningNotesDrawer
+        open={notesOpen}
+        onOpenChange={setNotesOpen}
+        activePreset={activePreset}
+      />
     </div>
   );
 }
