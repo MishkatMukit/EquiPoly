@@ -3,10 +3,10 @@
 import type {
   DifferenceTable,
   InterpolationResult,
+  MethodComparisonRow,
   MethodId,
   StencilSelection,
 } from "@/core/types";
-import type { MethodComparisonRow } from "@/components/workspace/InterpolationWorkspace";
 import { DifferenceTableView } from "@/components/analysis/DifferenceTableView";
 import { ErrorBenchmarkView } from "@/components/analysis/ErrorBenchmarkView";
 import { TermInspector } from "@/components/analysis/TermInspector";

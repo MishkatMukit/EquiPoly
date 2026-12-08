@@ -1,7 +1,6 @@
 "use client";
 
-import type { MethodId } from "@/core/types";
-import type { MethodComparisonRow } from "@/components/workspace/InterpolationWorkspace";
+import type { MethodComparisonRow, MethodId } from "@/core/types";
 import { Badge } from "@/components/ui/badge";
 import {
   Table,

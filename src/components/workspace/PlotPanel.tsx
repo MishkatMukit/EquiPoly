@@ -3,17 +3,15 @@
 import { useEffect, useMemo, useRef, useState } from "react";
 import { Download } from "lucide-react";
 import {
-  evaluateInterpolation,
   METHOD_LABELS,
+  type CurveData,
+  type DifferenceTable,
+  type InterpolationResult,
+  type MethodComparisonRow,
+  type MethodId,
   type ReferenceSample,
-} from "@/core";
-import type {
-  DifferenceTable,
-  InterpolationResult,
-  MethodId,
-  StencilSelection,
+  type StencilSelection,
 } from "@/core/types";
-import type { MethodComparisonRow } from "@/components/workspace/InterpolationWorkspace";
 import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
 import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card";
@@ -42,10 +40,10 @@ interface PlotSeriesItem {
 
 interface PlotPanelProps {
   readonly table: DifferenceTable | null;
+  readonly curveData: CurveData | null;
   readonly primaryMethod: MethodId;
   readonly overlayMethods: readonly MethodId[];
   readonly stencil: StencilSelection;
-  readonly queryX: number;
   readonly curveResolution: number;
   readonly showCurveSamples: boolean;
   readonly primaryResult: InterpolationResult | null;
@@ -105,10 +103,10 @@ function SeriesSwatch({ swatch }: { swatch: LegendSwatch }) {
 
 export function PlotPanel({
   table,
+  curveData,
   primaryMethod,
   overlayMethods,
   stencil,
-  queryX,
   curveResolution,
   showCurveSamples,
   primaryResult,
@@ -143,38 +141,20 @@ export function PlotPanel({
   }, []);
 
   const curveGeometry = useMemo(() => {
-    if (!table) return null;
-    const nodes = table.nodes;
-    const stencilMin = nodes[stencil.startIndex]?.x ?? nodes[0]?.x ?? 0;
-    const stencilMax =
-      nodes[stencil.endIndex]?.x ?? nodes[nodes.length - 1]?.x ?? 1;
-    const dataMin = nodes[0]?.x ?? stencilMin;
-    const dataMax = nodes[nodes.length - 1]?.x ?? stencilMax;
-
-    let minX = stencil.allowExtrapolation
-      ? Math.min(dataMin, Number.isFinite(queryX) ? queryX : dataMin)
-      : stencilMin;
-    let maxX = stencil.allowExtrapolation
-      ? Math.max(dataMax, Number.isFinite(queryX) ? queryX : dataMax)
-      : stencilMax;
-
-    if (maxX <= minX) {
-      minX -= 0.5;
-      maxX += 0.5;
-    }
-
-    const xs: number[] = [];
-    const count = Math.max(10, Math.min(2000, curveResolution));
-    for (let i = 0; i < count; i += 1) {
-      xs.push(minX + (i * (maxX - minX)) / (count - 1));
-    }
-
+    if (!table || !curveData) return null;
     const methodsToPlot = overlayMethods.includes(primaryMethod)
       ? overlayMethods
       : [primaryMethod, ...overlayMethods];
 
-    return { xs, minX, maxX, stencilMin, stencilMax, methodsToPlot };
-  }, [table, stencil, queryX, curveResolution, overlayMethods, primaryMethod]);
+    return {
+      xs: [...curveData.xs],
+      minX: curveData.minX,
+      maxX: curveData.maxX,
+      stencilMin: curveData.stencilMin,
+      stencilMax: curveData.stencilMax,
+      methodsToPlot,
+    };
+  }, [table, curveData, overlayMethods, primaryMethod]);
 
   const seriesItems = useMemo<PlotSeriesItem[]>(() => {
     if (!table || !curveGeometry) return [];
@@ -223,11 +203,8 @@ export function PlotPanel({
       }
 
       for (const method of curveGeometry.methodsToPlot) {
-        const ys = curveGeometry.xs.map((x) => {
-          const r = evaluateInterpolation(method, table, x, stencil);
-          return r.ok && Number.isFinite(r.value) ? r.value : null;
-        });
-        if (ys.some((v) => v !== null)) {
+        const ys = curveData?.series[method];
+        if (ys && ys.some((v) => v !== null)) {
           const color = METHOD_COLORS[method];
           items.push({
             id: `method:${method}`,
@@ -235,7 +212,7 @@ export function PlotPanel({
             swatch: { kind: "line", color },
             trace: {
               x: curveGeometry.xs,
-              y: ys,
+              y: [...ys],
               type: "scatter",
               mode: showCurveSamples ? "lines+markers" : "lines",
               name: METHOD_LABELS[method],
@@ -371,6 +348,7 @@ export function PlotPanel({
     return items;
   }, [
     table,
+    curveData,
     curveGeometry,
     viewMode,
     errorKind,

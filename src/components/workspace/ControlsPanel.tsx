@@ -1,12 +1,12 @@
 "use client";
 
 import { AlertTriangle, Info } from "lucide-react";
-import { METHOD_LABELS } from "@/core";
-import type {
-  InterpolationResult,
-  MethodId,
-  PrecisionMode,
-  ValidatedGrid,
+import {
+  METHOD_LABELS,
+  type InterpolationResult,
+  type MethodId,
+  type PrecisionMode,
+  type ValidatedGrid,
 } from "@/core/types";
 import { Alert, AlertDescription, AlertTitle } from "@/components/ui/alert";
 import { Badge } from "@/components/ui/badge";

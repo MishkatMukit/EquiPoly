@@ -1,8 +1,11 @@
 "use client";
 
 import { AlertCircle } from "lucide-react";
-import { METHOD_LABELS } from "@/core";
-import type { InterpolationResult, MethodId } from "@/core/types";
+import {
+  METHOD_LABELS,
+  type InterpolationResult,
+  type MethodId,
+} from "@/core/types";
 import {
   buildSubstitutedFormulaLatex,
   getSymbolicFormulaLatex,

@@ -1,26 +1,19 @@
 "use client";
 
 import dynamic from "next/dynamic";
-import { useMemo, useState } from "react";
+import { useEffect, useMemo, useState } from "react";
 import { BookOpen, Copy, Download, SlidersHorizontal } from "lucide-react";
 import {
-  applyNoiseDisturbance,
-  benchmarkInterpolation,
-  buildDifferenceTable,
-  computeErrorReport,
-  evaluateInterpolation,
   METHOD_LABELS,
-  validateGrid,
   type DataPoint,
-  type ErrorReport,
+  type EvaluateWorkspaceResponse,
   type GridTolerances,
-  type InterpolationResult,
+  type GridValidationResult,
   type MethodId,
   type PrecisionMode,
   type ReferenceSample,
   type StencilSelection,
-  type TimingReport,
-} from "@/core";
+} from "@/core/types";
 import {
   buildComparisonCsv,
   buildDifferenceTableCsv,
@@ -50,22 +43,11 @@ const PlotPanel = dynamic(
   }
 );
 
-const ALL_METHODS: readonly MethodId[] = [
-  "newtonForward",
-  "newtonBackward",
-  "gaussForward",
-  "gaussBackward",
-  "stirling",
-  "bessel",
-];
-
-export interface MethodComparisonRow {
-  readonly method: MethodId;
-  readonly label: string;
-  readonly result: InterpolationResult;
-  readonly errorReport: ErrorReport;
-  readonly timing: TimingReport;
-}
+const INITIAL_VALIDATION: GridValidationResult = {
+  ok: false,
+  error: "Connecting to local C++ engine…",
+  logs: [],
+};
 
 export function InterpolationWorkspace() {
   const initialPreset = DEMO_PRESETS[2]!; // Sine (9 nodes) default
@@ -106,27 +88,13 @@ export function InterpolationWorkspace() {
   const [noiseAmplitude, setNoiseAmplitude] = useState<number>(0.001);
   const [notesOpen, setNotesOpen] = useState<boolean>(false);
   const [copiedLatex, setCopiedLatex] = useState<boolean>(false);
-
-  const effectivePoints = useMemo(
-    () =>
-      noiseEnabled
-        ? applyNoiseDisturbance(rawPoints, noiseAmplitude, "alternating")
-        : rawPoints,
-    [rawPoints, noiseEnabled, noiseAmplitude]
-  );
-
-  const validation = useMemo(
-    () => validateGrid(effectivePoints, { tolerances, precision }),
-    [effectivePoints, tolerances, precision]
-  );
-
-  const table = useMemo(
-    () => (validation.ok ? buildDifferenceTable(validation.grid) : null),
-    [validation]
-  );
+  const [evalResponse, setEvalResponse] =
+    useState<EvaluateWorkspaceResponse | null>(null);
+  const [isEvaluating, setIsEvaluating] = useState<boolean>(false);
+  const [apiError, setApiError] = useState<string | null>(null);
 
   const safeStencil = useMemo<StencilSelection>(() => {
-    const maxIdx = validation.ok ? validation.grid.nodes.length - 1 : 0;
+    const maxIdx = Math.max(0, rawPoints.length - 1);
     const start = Math.max(0, Math.min(stencilStart, maxIdx));
     const end = Math.max(start, Math.min(stencilEnd, maxIdx));
     return {
@@ -136,15 +104,7 @@ export function InterpolationWorkspace() {
       degree,
       allowExtrapolation,
     };
-  }, [validation, stencilStart, stencilEnd, anchorOverride, degree, allowExtrapolation]);
-
-  const primaryResult = useMemo<InterpolationResult | null>(
-    () =>
-      table
-        ? evaluateInterpolation(primaryMethod, table, queryX, safeStencil)
-        : null,
-    [table, primaryMethod, queryX, safeStencil]
-  );
+  }, [rawPoints.length, stencilStart, stencilEnd, anchorOverride, degree, allowExtrapolation]);
 
   const compiledReference = useMemo(() => {
     const trimmed = referenceExpr.trim();
@@ -155,11 +115,18 @@ export function InterpolationWorkspace() {
 
   const referenceSamples = useMemo<readonly ReferenceSample[]>(() => {
     if (heldOutSamples.length > 0) return heldOutSamples;
-    if (!compiledReference || !validation.ok) return [];
-    const nodes = validation.grid.nodes;
-    const minX = nodes[safeStencil.startIndex]?.x ?? nodes[0]?.x ?? 0;
+    if (!compiledReference || rawPoints.length < 2) return [];
+    const finitePts = rawPoints
+      .filter((p) => Number.isFinite(p.x))
+      .sort((a, b) => a.x - b.x);
+    if (finitePts.length < 2) return [];
+    const minX =
+      finitePts[safeStencil.startIndex]?.x ?? finitePts[0]?.x ?? 0;
     const maxX =
-      nodes[safeStencil.endIndex]?.x ?? nodes[nodes.length - 1]?.x ?? 1;
+      finitePts[safeStencil.endIndex]?.x ??
+      finitePts[finitePts.length - 1]?.x ??
+      1;
+    if (maxX <= minX) return [];
     const m = 41;
     const samples: ReferenceSample[] = [];
     for (let i = 0; i < m; i += 1) {
@@ -170,33 +137,74 @@ export function InterpolationWorkspace() {
       }
     }
     return samples;
-  }, [heldOutSamples, compiledReference, validation, safeStencil]);
+  }, [heldOutSamples, compiledReference, rawPoints, safeStencil]);
 
-  const comparisonRows = useMemo<MethodComparisonRow[]>(() => {
-    if (!validation.ok || !table) return [];
-    const benchQueries =
-      referenceSamples.length > 0
-        ? referenceSamples.map((s) => s.t)
-        : [queryX];
+  useEffect(() => {
+    const controller = new AbortController();
+    const timer = setTimeout(async () => {
+      setIsEvaluating(true);
+      try {
+        const resp = await fetch("/api/evaluate", {
+          method: "POST",
+          headers: { "Content-Type": "application/json" },
+          signal: controller.signal,
+          body: JSON.stringify({
+            rawPoints,
+            tolerances,
+            precision,
+            noiseEnabled,
+            noiseAmplitude,
+            primaryMethod,
+            overlayMethods,
+            stencil: safeStencil,
+            queryX,
+            curveResolution,
+            referenceSamples,
+          }),
+        });
+        const data = await resp.json();
+        if (!resp.ok) {
+          setApiError(data.error ?? "C++ evaluation request failed.");
+        } else {
+          setApiError(null);
+          setEvalResponse(data as EvaluateWorkspaceResponse);
+        }
+      } catch (err) {
+        if ((err as { name?: string })?.name !== "AbortError") {
+          setApiError(
+            err instanceof Error ? err.message : "Failed to reach /api/evaluate."
+          );
+        }
+      } finally {
+        if (!controller.signal.aborted) {
+          setIsEvaluating(false);
+        }
+      }
+    }, 60);
 
-    return ALL_METHODS.map((method) => ({
-      method,
-      label: METHOD_LABELS[method],
-      result: evaluateInterpolation(method, table, queryX, safeStencil),
-      errorReport: computeErrorReport(
-        table,
-        method,
-        safeStencil,
-        referenceSamples
-      ),
-      timing: benchmarkInterpolation(
-        validation.grid,
-        method,
-        safeStencil,
-        benchQueries
-      ),
-    }));
-  }, [validation, table, queryX, safeStencil, referenceSamples]);
+    return () => {
+      controller.abort();
+      clearTimeout(timer);
+    };
+  }, [
+    rawPoints,
+    tolerances,
+    precision,
+    noiseEnabled,
+    noiseAmplitude,
+    primaryMethod,
+    overlayMethods,
+    safeStencil,
+    queryX,
+    curveResolution,
+    referenceSamples,
+  ]);
+
+  const validation = evalResponse?.validation ?? INITIAL_VALIDATION;
+  const table = evalResponse?.table ?? null;
+  const primaryResult = evalResponse?.primaryResult ?? null;
+  const comparisonRows = evalResponse?.comparisonRows ?? [];
+  const curveData = evalResponse?.curveData ?? null;
 
   const activePreset = useMemo(
     () => DEMO_PRESETS.find((p) => p.id === activePresetId) ?? null,
@@ -370,7 +378,14 @@ export function InterpolationWorkspace() {
           </div>
 
           <div className="flex items-center gap-2">
-            {validation.ok ? (
+            <Badge variant="outline" className="font-mono text-xs">
+              {isEvaluating ? "C++ evaluating…" : "C++17 core"}
+            </Badge>
+            {apiError ? (
+              <Badge variant="destructive" className="text-xs">
+                {apiError}
+              </Badge>
+            ) : validation.ok ? (
               <Badge variant="secondary" className="font-mono text-xs tabular-nums">
                 N = {validation.grid.nodes.length} · h ={" "}
                 {Number(validation.grid.h.toPrecision(6))}
@@ -437,10 +452,10 @@ export function InterpolationWorkspace() {
         <section className="space-y-4 lg:col-span-8">
           <PlotPanel
             table={table}
+            curveData={curveData}
             primaryMethod={primaryMethod}
             overlayMethods={overlayMethods}
             stencil={safeStencil}
-            queryX={queryX}
             curveResolution={curveResolution}
             showCurveSamples={showCurveSamples}
             primaryResult={primaryResult}
