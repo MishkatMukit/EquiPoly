@@ -30,17 +30,17 @@ export function LearningNotesDrawer({
 }: LearningNotesDrawerProps) {
   return (
     <Sheet open={open} onOpenChange={onOpenChange}>
-      <SheetContent className="w-full overflow-y-auto sm:max-w-xl">
-        <SheetHeader>
+      <SheetContent className="w-[92vw] overflow-y-auto p-6 data-[side=right]:sm:max-w-xl">
+        <SheetHeader className="p-0 pr-10">
           <SheetTitle className="text-base">
-            Formula notes, method selection & worked example
+            Formula notes, method selection &amp; worked example
           </SheetTitle>
           <SheetDescription className="text-xs">
             Guidance for equally spaced finite-difference interpolation (u = (x - xₐ)/h)
           </SheetDescription>
         </SheetHeader>
 
-        <div className="mt-5 space-y-5 text-xs leading-relaxed">
+        <div className="mt-2 space-y-5 pb-4 text-xs leading-relaxed">
           {activePreset && (
             <div className="rounded-md border bg-accent/40 p-3">
               <div className="font-medium text-foreground">
@@ -56,7 +56,7 @@ export function LearningNotesDrawer({
             <h3 className="mb-2 font-medium text-foreground">
               Method selection guide
             </h3>
-            <div className="rounded-md border">
+            <div className="overflow-x-auto rounded-md border">
               <Table>
                 <TableHeader>
                   <TableRow>
@@ -67,34 +67,34 @@ export function LearningNotesDrawer({
                 </TableHeader>
                 <TableBody>
                   <TableRow>
-                    <TableCell className="font-medium">Newton Forward</TableCell>
-                    <TableCell>Start node x₀</TableCell>
-                    <TableCell className="font-mono">0 ≤ u ≤ 1</TableCell>
+                    <TableCell className="whitespace-normal font-medium">Newton Forward</TableCell>
+                    <TableCell className="whitespace-normal">Start node x₀</TableCell>
+                    <TableCell className="font-mono tabular-nums">0 ≤ u ≤ 1</TableCell>
                   </TableRow>
                   <TableRow>
-                    <TableCell className="font-medium">Newton Backward</TableCell>
-                    <TableCell>End node xₙ</TableCell>
-                    <TableCell className="font-mono">-1 ≤ u ≤ 0</TableCell>
+                    <TableCell className="whitespace-normal font-medium">Newton Backward</TableCell>
+                    <TableCell className="whitespace-normal">End node xₙ</TableCell>
+                    <TableCell className="font-mono tabular-nums">-1 ≤ u ≤ 0</TableCell>
                   </TableRow>
                   <TableRow>
-                    <TableCell className="font-medium">Gauss Forward</TableCell>
-                    <TableCell>Central node x₀</TableCell>
-                    <TableCell className="font-mono">0 &lt; u &lt; 1</TableCell>
+                    <TableCell className="whitespace-normal font-medium">Gauss Forward</TableCell>
+                    <TableCell className="whitespace-normal">Central node x₀</TableCell>
+                    <TableCell className="font-mono tabular-nums">0 &lt; u &lt; 1</TableCell>
                   </TableRow>
                   <TableRow>
-                    <TableCell className="font-medium">Gauss Backward</TableCell>
-                    <TableCell>Central node x₀</TableCell>
-                    <TableCell className="font-mono">-1 &lt; u &lt; 0</TableCell>
+                    <TableCell className="whitespace-normal font-medium">Gauss Backward</TableCell>
+                    <TableCell className="whitespace-normal">Central node x₀</TableCell>
+                    <TableCell className="font-mono tabular-nums">-1 &lt; u &lt; 0</TableCell>
                   </TableRow>
                   <TableRow>
-                    <TableCell className="font-medium">Stirling</TableCell>
-                    <TableCell>Odd symmetric stencil</TableCell>
-                    <TableCell className="font-mono">|u| ≤ 0.25</TableCell>
+                    <TableCell className="whitespace-normal font-medium">Stirling</TableCell>
+                    <TableCell className="whitespace-normal">Odd symmetric stencil</TableCell>
+                    <TableCell className="font-mono tabular-nums">|u| ≤ 0.25</TableCell>
                   </TableRow>
                   <TableRow>
-                    <TableCell className="font-medium">Bessel</TableCell>
-                    <TableCell>Even symmetric (x₀, x₁)</TableCell>
-                    <TableCell className="font-mono">0.25 ≤ u ≤ 0.75</TableCell>
+                    <TableCell className="whitespace-normal font-medium">Bessel</TableCell>
+                    <TableCell className="whitespace-normal">Even symmetric (x₀, x₁)</TableCell>
+                    <TableCell className="font-mono tabular-nums">0.25 ≤ u ≤ 0.75</TableCell>
                   </TableRow>
                 </TableBody>
               </Table>
