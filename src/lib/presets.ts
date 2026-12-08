@@ -1,5 +1,4 @@
-import { applyNoiseDisturbance, type ReferenceSample } from "@/core";
-import type { DataPoint, MethodId } from "@/core/types";
+import type { DataPoint, MethodId, ReferenceSample } from "@/core/types";
 
 export interface DemoPreset {
   readonly id: string;
@@ -118,7 +117,10 @@ export const DEMO_PRESETS: readonly DemoPreset[] = [
     id: "noisy-sine",
     name: "Test 6 · Noisy Sine (±0.001)",
     summary: "sin(x) with alternating ±0.001 perturbation across 9 nodes",
-    points: applyNoiseDisturbance(sin9Nodes, 0.001, "alternating"),
+    points: sin9Nodes.map((pt, idx) => ({
+      x: pt.x,
+      y: pt.y + (idx % 2 === 0 ? 1 : -1) * 0.001,
+    })),
     referenceExpr: "sin(x)",
     defaultQueryX: 1.5,
     recommendedMethods: ["stirling", "newtonForward"],

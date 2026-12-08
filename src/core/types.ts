@@ -184,3 +184,57 @@ export interface TimingReport {
   readonly tableBuildMs: number;
   readonly evalMs: number;
 }
+
+export const METHOD_LABELS: Record<MethodId, string> = {
+  newtonForward: "Newton Forward",
+  newtonBackward: "Newton Backward",
+  gaussForward: "Gauss Forward",
+  gaussBackward: "Gauss Backward",
+  stirling: "Stirling",
+  bessel: "Bessel",
+};
+
+export interface ReferenceSample {
+  readonly t: number;
+  readonly trueY: number;
+}
+
+export interface MethodComparisonRow {
+  readonly method: MethodId;
+  readonly label: string;
+  readonly result: InterpolationResult;
+  readonly errorReport: ErrorReport;
+  readonly timing: TimingReport;
+}
+
+export interface CurveData {
+  readonly minX: number;
+  readonly maxX: number;
+  readonly stencilMin: number;
+  readonly stencilMax: number;
+  readonly xs: readonly number[];
+  readonly series: Partial<Record<MethodId, readonly (number | null)[]>>;
+}
+
+export interface EvaluateWorkspaceRequest {
+  readonly rawPoints: readonly DataPoint[];
+  readonly tolerances: GridTolerances;
+  readonly precision: PrecisionMode;
+  readonly noiseEnabled: boolean;
+  readonly noiseAmplitude: number;
+  readonly primaryMethod: MethodId;
+  readonly overlayMethods: readonly MethodId[];
+  readonly stencil: StencilSelection;
+  readonly queryX: number;
+  readonly curveResolution: number;
+  readonly referenceSamples: readonly ReferenceSample[];
+}
+
+export interface EvaluateWorkspaceResponse {
+  readonly validation: GridValidationResult;
+  readonly table: DifferenceTable | null;
+  readonly safeStencil?: StencilSelection;
+  readonly primaryResult: InterpolationResult | null;
+  readonly comparisonRows: readonly MethodComparisonRow[];
+  readonly curveData: CurveData | null;
+}
