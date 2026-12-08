@@ -30,6 +30,10 @@ export type PrepareResult =
   | PreparedStencilContext
   | Extract<InterpolationResult, { readonly ok: false }>;
 
+export function normalizeZero(v: number): number {
+  return v === 0 ? 0 : v;
+}
+
 /**
  * Computes n! for small non-negative integers.
  */
