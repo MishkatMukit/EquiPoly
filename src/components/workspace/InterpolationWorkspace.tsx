@@ -25,6 +25,7 @@ import { DEMO_PRESETS } from "@/lib/presets";
 import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
 import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card";
+import { ControlsPanel } from "@/components/workspace/ControlsPanel";
 import { DataPanel } from "@/components/workspace/DataPanel";
 
 const ALL_METHODS: readonly MethodId[] = [
@@ -228,6 +229,24 @@ export function InterpolationWorkspace() {
     }
   }
 
+  function handleToggleOverlay(method: MethodId) {
+    setOverlayMethods((prev) =>
+      prev.includes(method)
+        ? prev.length > 1
+          ? prev.filter((m) => m !== method)
+          : prev
+        : [...prev, method]
+    );
+  }
+
+  function handleStencilChange(start: number, end: number) {
+    setStencilStart(start);
+    setStencilEnd(end);
+    setAnchorOverride((prev) =>
+      prev !== undefined && (prev < start || prev > end) ? undefined : prev
+    );
+  }
+
   return (
     <div className="min-h-screen bg-background text-foreground">
       <header className="border-b bg-card">
@@ -280,23 +299,33 @@ export function InterpolationWorkspace() {
             onUpdatePoints={handleUpdatePoints}
           />
 
-          <Card>
-            <CardHeader className="pb-3">
-              <CardTitle className="text-sm font-medium">
-                2. Controls ({METHOD_LABELS[primaryMethod]})
-              </CardTitle>
-            </CardHeader>
-            <CardContent className="space-y-1 text-xs text-muted-foreground tabular-nums">
-              <div>
-                Stencil: [{safeStencil.startIndex}..{safeStencil.endIndex}] · Degree k ={" "}
-                {degree} · Query x = {queryX}
-              </div>
-              <div>
-                Resolution: {curveResolution} pts · Overlay methods:{" "}
-                {overlayMethods.length}
-              </div>
-            </CardContent>
-          </Card>
+          <ControlsPanel
+            grid={validation.ok ? validation.grid : null}
+            primaryMethod={primaryMethod}
+            overlayMethods={overlayMethods}
+            stencilStart={stencilStart}
+            stencilEnd={stencilEnd}
+            anchorOverride={anchorOverride}
+            degree={degree}
+            queryX={queryX}
+            allowExtrapolation={allowExtrapolation}
+            curveResolution={curveResolution}
+            precision={precision}
+            noiseEnabled={noiseEnabled}
+            noiseAmplitude={noiseAmplitude}
+            primaryResult={primaryResult}
+            onChangePrimaryMethod={setPrimaryMethod}
+            onToggleOverlayMethod={handleToggleOverlay}
+            onChangeStencil={handleStencilChange}
+            onChangeAnchor={setAnchorOverride}
+            onChangeDegree={setDegree}
+            onChangeQueryX={setQueryX}
+            onChangeAllowExtrapolation={setAllowExtrapolation}
+            onChangeCurveResolution={setCurveResolution}
+            onChangePrecision={setPrecision}
+            onChangeNoiseEnabled={setNoiseEnabled}
+            onChangeNoiseAmplitude={setNoiseAmplitude}
+          />
         </section>
 
         <section className="space-y-4 lg:col-span-8">
