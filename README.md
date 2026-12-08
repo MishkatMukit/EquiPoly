@@ -1,36 +1,113 @@
-This is a [Next.js](https://nextjs.org) project bootstrapped with [`create-next-app`](https://nextjs.org/docs/app/api-reference/cli/create-next-app).
+# EquiPoly — Interactive Interpolation Visualizer for Equally Spaced Data
 
-## Getting Started
+**Course:** CSE-4746 Numerical Methods Lab (Project 2A)  
+**Institution:** Department of Computer Science and Engineering, International Islamic University Chittagong (IIUC)  
+**Instructor:** Prof. Mohammed Shamsul Alam  
+**Team Delulu:** Mohaimeen Alvy (`C233002`), Muhammed Shajedul Islam (`C233036`), Mishkat Mahabub (`C233039`)
 
-First, run the development server:
+EquiPoly is a client-side web application for exploring and comparing **six classical finite-difference interpolation formulas** on 1D equally spaced $(x, y)$ data:
 
+- **Newton Forward** (`src/core/interpolation/newtonForward.ts`)
+- **Newton Backward** (`src/core/interpolation/newtonBackward.ts`)
+- **Gauss Forward** (`src/core/interpolation/gaussForward.ts`)
+- **Gauss Backward** (`src/core/interpolation/gaussBackward.ts`)
+- **Stirling** (`src/core/interpolation/stirling.ts`)
+- **Bessel** (`src/core/interpolation/bessel.ts`)
+
+Every numerical algorithm and difference table builder is implemented from scratch in pure TypeScript (`src/core/`) with zero UI, DOM, or third-party math library dependencies.
+
+---
+
+## 1. Quick Start
+
+### Prerequisites
+- Node.js 20+ (verified with Node `v24.11.0`, npm `11.6.1`)
+
+### Run Locally
 ```bash
+npm install
 npm run dev
-# or
-yarn dev
-# or
-pnpm dev
-# or
-bun dev
+```
+Open `http://localhost:3000` in your browser.
+
+### Verification Commands
+```bash
+npm test            # Run Vitest unit & integration suite (npx vitest run)
+npx tsc --noEmit   # Strict TypeScript check (strict + noUncheckedIndexedAccess)
+npm run lint       # ESLint check
+npm run build      # Production Next.js build
 ```
 
-Open [http://localhost:3000](http://localhost:3000) with your browser to see the result.
+---
 
-You can start editing the page by modifying `app/page.tsx`. The page auto-updates as you edit the file.
+## 2. How to Use the System
 
-This project uses [`next/font`](https://nextjs.org/docs/app/building-your-application/optimizing/fonts) to automatically optimize and load [Geist](https://vercel.com/font), a new font family for Vercel.
+The workspace is organized into four synchronized panels (`Data input`, `Method & stencil controls`, `Interactive plot`, and `Step-by-step analysis & comparison`). Any edit to data, controls, or query $x$ recalculates all views immediately in the browser.
 
-## Learn More
+### Step 1: Load or Create a Dataset (`1. Data input`)
+Use the four tabs in the Data panel:
+1. **Presets:** One-click presets covering all core numerical scenarios:
+   - `Test 1 · Linear (2x + 1)` on `[0, 1, 2, 3]`
+   - `Test 2 · Cubic (x³ - 2x + 1)` on `[-2, -1, 0, 1, 2]`
+   - `Test 3 · Sine` (9 nodes on `[0, π]`)
+   - `Test 4 · Exponential` (6 nodes on `[0, 1]`)
+   - `Test 5 · Runge` (11 nodes and 21 nodes on `[-1, 1]`)
+   - `Test 6 · Noisy Sine (±0.001)`
+   - `Demo · 10s Temperature Sensor` (readings every $h = 10\text{ s}$ with sensor jitter and held-out midpoints)
+   - `Test invalid grid [0, 1, 2.1, 3]` button to demonstrate uniform-grid rejection
+2. **Manual:** Add, edit, or delete `(x, y)` rows directly. Unsorted rows are sorted ascending by $x$ without mutating your original input.
+3. **CSV:** Upload a `.csv` / `.txt` file or paste two-column CSV rows (an optional header row such as `x,y` is skipped automatically; empty or malformed rows report exact row-level errors without overwriting the current valid grid).
+4. **f(x):** Enter a mathematical expression (e.g., `1 / (1 + 25*x^2)`, `sin(x)`, `exp(x)`), set interval `[a, b]` and node count $N$ ($2 \le N \le 200$), and sample equally spaced nodes. Parsed safely via a pure recursive-descent parser (`src/lib/mathExpr.ts`, never `eval()`).
 
-To learn more about Next.js, take a look at the following resources:
+**Grid Validation Rules:**
+- Requires $N \ge 2$, finite numeric values, unique $x$ values, and $h = (x_n - x_0)/n > 0$.
+- Checks $|(x_{i+1} - x_i) - h| \le 10^{-9} + 10^{-6}|h|$ on every interval. Non-uniform grids are explicitly rejected (never silently resampled), and all check results are inspectable in **Validation check log**.
 
-- [Next.js Documentation](https://nextjs.org/docs) - learn about Next.js features and API.
-- [Learn Next.js](https://nextjs.org/learn) - an interactive Next.js tutorial.
+### Step 2: Configure Method, Stencil, Degree & Query (`2. Method & stencil controls`)
+1. **Primary formula & plot overlays:** Select a primary formula for KaTeX/term/difference-table inspection, and check one or more formulas to compare curves and error plots simultaneously.
+2. **Stencil & anchor node ($x_a$):** Choose a contiguous node range (`Stencil start` to `Stencil end`) and either keep the canonical anchor or pick a specific node inside the stencil.
+   - **Parity rules:** **Stirling** requires an **odd** stencil node count; **Bessel** requires an **even** stencil node count. Unsuitable parity or out-of-range degrees ($k > M - 1$) are explained inline and never altered silently.
+3. **Degree $k$:** Adjust polynomial degree $0 \le k \le M - 1$ for an $M$-node stencil.
+4. **Query point $x$ & dimensionless $u = (x - x_a)/h$:** Type any query $x$ or jump to `Start`, `Mid`, or `End`. The live badge indicates whether $u$ lies inside each formula's optimal accuracy window:
+   - Newton Forward: $0 \le u \le 1$
+   - Newton Backward: $-1 \le u \le 0$
+   - Gauss Forward: $0 < u < 1$
+   - Gauss Backward: $-1 < u < 0$
+   - Stirling: $|u| \le 0.25$
+   - Bessel: $0.25 \le u \le 0.75$
+5. **Extrapolation guard:** Queries outside `[stencilMin, stencilMax]` are **blocked by default**. Toggle **Allow extrapolation** on to evaluate outside the stencil with a persistent warning banner and shaded extrapolation zones on the plot.
+6. **Resolution, precision & noise sensitivity:**
+   - **Curve resolution:** `100` to `2,000` plotted sample points.
+   - **Y precision mode:** `Full IEEE-754`, `6`, or `3` significant digits to observe rounding propagation.
+   - **Noise disturbance:** Toggle alternating `±0.001`, `±0.005`, or `±0.01` perturbations to see how noise amplifies in higher-order differences.
 
-You can check out [the Next.js GitHub repository](https://github.com/vercel/next.js) - your feedback and contributions are welcome!
+### Step 3: Explore the Plot (`3. Interactive plot`)
+- **Curve view:** Displays inactive dataset nodes, highlighted active stencil nodes, anchor node $x_a$, interpolated curves $P(x)$, query point $(x, P(x))$, optional true function $f(x)$ (dashed line), and held-out validation points (for the 10s sensor demo).
+- **Error `e(t)` view:** Switch to view signed error $e(t) = f(t) - P(t)$ or absolute error $|e(t)|$ across selected methods whenever a reference $f(x)$ or held-out ground truth is present.
+- **Zoom, pan & export:** Use Plotly toolbar controls or click **PNG** to download a high-resolution chart image.
 
-## Deploy on Vercel
+### Step 4: Inspect Terms, Tables, Errors & Notes (`4. Step-by-step analysis & comparison`)
+- **Terms & formula:** Displays symbolic and numerically substituted KaTeX equations, a term-by-term table (order $k$, $u$-factor, coefficient, difference symbol & value, term $T_k$, running total), exact missing-difference diagnostics if an asymmetric anchor exceeds stencil bounds, **Copy LaTeX**, and **Terms CSV** export.
+- **Difference table:** Switch between **Forward ($\Delta$)**, **Backward ($\nabla$)**, and **Central ($\delta$)** views; cells consumed by the active formula are highlighted. Download via **Table CSV**.
+- **Errors & timing:** Reports **node residuals** ($r_i = y_i - P(x_i)$) separately from **reference errors** (`MAE`, `RMSE`, `Max Error`, and conditional relative error suppressed when $|f(t)| \le 10^{-12}$). Reference metrics display `Unavailable` when no true $f(x)$ or held-out points exist. `Build (ms)` and `Eval (ms)` measure pure numerical execution separately from UI rendering. Download via **Benchmark CSV** (all CSV exports embed the active settings in metadata headers).
+- **Formula notes:** Click **Formula notes** in the header to open the method selection table, worked 4-node example, and notes on Runge's phenomenon, noise amplification, and extrapolation.
 
-The easiest way to deploy your Next.js app is to use the [Vercel Platform](https://vercel.com/new?utm_medium=default-template&filter=next.js&utm_source=create-next-app&utm_campaign=create-next-app-readme) from the creators of Next.js.
+---
 
-Check out our [Next.js deployment documentation](https://nextjs.org/docs/app/building-your-application/deploying) for more details.
+## 3. Architecture & Further Documentation
+
+```text
+src/
+├── core/                         # Pure TypeScript numerical engine (zero UI/DOM imports)
+│   ├── types.ts                  # Immutable contracts
+│   ├── gridValidation.ts         # Grid sorting, tolerance checks, validation log
+│   ├── differenceTable.ts        # Δ, ∇, δ table builders & indexed lookup
+│   ├── interpolation/            # One file per algorithm (newtonForward..bessel)
+│   ├── analysis/                 # errors.ts (residuals/metrics/noise) & timing.ts
+│   └── reference/                # barycentricLagrange.ts (independent test verifier)
+├── lib/                          # mathExpr.ts, csv.ts, latex.ts, presets.ts, download.ts
+└── components/                   # Next.js + Tailwind CSS + shadcn/ui + Plotly + KaTeX UI
+```
+
+- [USER_GUIDE.md](./USER_GUIDE.md) — Concise input, method, and export reference
+- [TEST_LOG.md](./TEST_LOG.md) — Automated Vitest suite summary (15 files / 43 tests) and scenario verification matrix
