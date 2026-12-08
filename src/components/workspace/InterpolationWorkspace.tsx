@@ -1,5 +1,6 @@
 "use client";
 
+import dynamic from "next/dynamic";
 import { useMemo, useState } from "react";
 import { BookOpen, SlidersHorizontal } from "lucide-react";
 import {
@@ -27,6 +28,18 @@ import { Button } from "@/components/ui/button";
 import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card";
 import { ControlsPanel } from "@/components/workspace/ControlsPanel";
 import { DataPanel } from "@/components/workspace/DataPanel";
+
+const PlotPanel = dynamic(
+  () => import("@/components/workspace/PlotPanel").then((m) => m.PlotPanel),
+  {
+    ssr: false,
+    loading: () => (
+      <div className="flex h-[420px] items-center justify-center rounded-lg border bg-card text-xs text-muted-foreground">
+        Loading interactive plot…
+      </div>
+    ),
+  }
+);
 
 const ALL_METHODS: readonly MethodId[] = [
   "newtonForward",
@@ -329,16 +342,18 @@ export function InterpolationWorkspace() {
         </section>
 
         <section className="space-y-4 lg:col-span-8">
-          <Card>
-            <CardHeader className="pb-3">
-              <CardTitle className="text-sm font-medium">3. Plot</CardTitle>
-            </CardHeader>
-            <CardContent className="text-xs text-muted-foreground tabular-nums">
-              {primaryResult?.ok
-                ? `Estimate P(${queryX}) = ${primaryResult.value.toPrecision(8)}`
-                : primaryResult?.errorMessage ?? "Awaiting valid grid"}
-            </CardContent>
-          </Card>
+          <PlotPanel
+            table={table}
+            primaryMethod={primaryMethod}
+            overlayMethods={overlayMethods}
+            stencil={safeStencil}
+            queryX={queryX}
+            curveResolution={curveResolution}
+            primaryResult={primaryResult}
+            compiledReference={compiledReference}
+            heldOutSamples={heldOutSamples}
+            comparisonRows={comparisonRows}
+          />
 
           <Card>
             <CardHeader className="pb-3">
