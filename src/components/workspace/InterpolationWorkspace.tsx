@@ -393,7 +393,7 @@ export function InterpolationWorkspace() {
       </header>
 
       <main className="mx-auto grid max-w-[1560px] grid-cols-1 gap-4 p-4 sm:p-6 lg:grid-cols-12">
-        <section className="space-y-4 lg:col-span-4">
+        <section className="space-y-4 lg:sticky lg:top-4 lg:col-span-4 lg:max-h-[calc(100vh-5.5rem)] lg:self-start lg:overflow-y-auto lg:pr-1.5">
           <DataPanel
             rawPoints={rawPoints}
             activePresetId={activePresetId}
