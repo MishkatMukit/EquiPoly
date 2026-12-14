@@ -24,6 +24,7 @@ export function evaluateNewtonForward(
   x: number,
   selection: StencilSelection
 ): InterpolationResult {
+  // 1. Validate stencil, degree, and extrapolation guard; anchor defaults to start node x_0.
   const prep = prepareStencil(
     table,
     "newtonForward",
@@ -43,13 +44,16 @@ export function evaluateNewtonForward(
     extrapolation,
   } = prep;
 
+  // 2. Initialize polynomial series accumulators and symbolic u-factor history.
   const terms: TermBreakdown[] = [];
   const usedCells: TableCellRef[] = [];
   let runningTotal = 0;
   let uProduct = 1;
   const factors: string[] = [];
 
+  // 3. Sum terms T_r = [u(u-1)...(u-(r-1)) / r!] * Δ^r y_0 from order r = 0 to degree.
   for (let r = 0; r <= degree; r += 1) {
+    // 3a. Read forward difference Δ^r y_0 and verify all dependent nodes lie inside the stencil.
     const diffRes = readStencilForwardDiff(
       table,
       "newtonForward",
@@ -63,6 +67,7 @@ export function evaluateNewtonForward(
       return diffRes.failure;
     }
 
+    // 3b. Update falling factorial product in u, divide by r!, and format KaTeX coefficient.
     let coefficientValue = 1;
     let coefficientFormula = "1";
     if (r >= 1) {
@@ -75,6 +80,7 @@ export function evaluateNewtonForward(
           : `\\frac{${factors.join("")}}{${r}!}`;
     }
 
+    // 3c. Evaluate term contribution, update cumulative sum, and log table cell dependency.
     const coeffClean = normalizeZero(coefficientValue);
     const termValue = normalizeZero(coeffClean * diffRes.value);
     runningTotal = normalizeZero(runningTotal + termValue);
@@ -92,6 +98,7 @@ export function evaluateNewtonForward(
     });
   }
 
+  // 4. Return final interpolated value, optimal u-range diagnostics (0 <= u <= 1), and term trace.
   return {
     ok: true,
     method: "newtonForward",

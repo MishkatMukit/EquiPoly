@@ -23,6 +23,7 @@ export function evaluateStirling(
   x: number,
   selection: StencilSelection
 ): InterpolationResult {
+  // 1. Validate stencil (enforcing odd node count for a unique center), degree, and extrapolation guard.
   const prep = prepareStencil(
     table,
     "stirling",
@@ -43,10 +44,12 @@ export function evaluateStirling(
     extrapolation,
   } = prep;
 
+  // 2. Initialize accumulators for Stirling's symmetric central-difference expansion.
   const terms: TermBreakdown[] = [];
   const usedCells: TableCellRef[] = [];
   let runningTotal = 0;
 
+  // 3. Sum terms r = 0..degree by averaging Gauss Forward & Backward at each order.
   for (let r = 0; r <= degree; r += 1) {
     let coefficientValue = 1;
     let coefficientFormula = "1";
@@ -55,6 +58,7 @@ export function evaluateStirling(
     const termCells: TableCellRef[] = [];
 
     if (r === 0) {
+      // 3a. Order 0: read central node value y_0 (coefficient is 1).
       const diffRes = readStencilForwardDiff(
         table,
         "stirling",
@@ -68,6 +72,8 @@ export function evaluateStirling(
       differenceValue = diffRes.value;
       termCells.push(diffRes.cell);
     } else if (r % 2 === 1) {
+      // 3b. Odd order r = 2m + 1: average straddling differences (Δ^r y_{-m} + Δ^r y_{-m-1}) / 2
+      //     with symmetric coefficient u * Π_{j=1..m}(u² - j²) / r!.
       const m = (r - 1) / 2;
       const rightRes = readStencilForwardDiff(
         table,
@@ -105,6 +111,8 @@ export function evaluateStirling(
       differenceSymbol = `(${formatDifferenceSymbol("Δ", r, -m)} + ${formatDifferenceSymbol("Δ", r, -m - 1)})/2`;
       termCells.push(rightRes.cell, leftRes.cell);
     } else {
+      // 3c. Even order r = 2m: read single centered difference Δ^r y_{-m}
+      //     with coefficient u² * Π_{j=1..m-1}(u² - j²) / r!.
       const m = r / 2;
       const diffRes = readStencilForwardDiff(
         table,
@@ -131,6 +139,7 @@ export function evaluateStirling(
       termCells.push(diffRes.cell);
     }
 
+    // 3d. Normalize -0, compute term value, accumulate total, and log cell dependencies.
     const coeffClean = normalizeZero(coefficientValue);
     const termValue = normalizeZero(coeffClean * differenceValue);
     runningTotal = normalizeZero(runningTotal + termValue);
@@ -148,6 +157,7 @@ export function evaluateStirling(
     });
   }
 
+  // 4. Return final interpolated value, optimal u-range diagnostics (|u| <= 0.25), and term trace.
   return {
     ok: true,
     method: "stirling",

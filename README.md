@@ -5,7 +5,7 @@
 **Instructor:** Prof. Mohammed Shamsul Alam  
 **Team Delulu:** Mohaimeen Alvy (`C233002`), Muhammed Shajedul Islam (`C233036`), Mishkat Mahabub (`C233039`)
 
-EquiPoly is a local Next.js + C++17 interactive learning and validation tool for 1D equally spaced finite-difference interpolation. It lets you load or sample equally spaced $(x, y)$ datasets, inspect forward ($\Delta$), backward ($\nabla$), and central ($\delta$) difference tables, compare **six classical interpolation formulas** term by term, visualize curves and errors interactively, and export reproducible CSV/PNG/LaTeX outputs.
+EquiPoly is a 100% client-side Next.js + TypeScript interactive learning and validation tool for 1D equally spaced finite-difference interpolation. It lets you load or sample equally spaced $(x, y)$ datasets, inspect forward ($\Delta$), backward ($\nabla$), and central ($\delta$) difference tables, compare **six classical interpolation formulas** term by term, visualize curves and errors interactively, and export reproducible CSV/PNG/LaTeX outputs.
 
 ---
 
@@ -27,21 +27,18 @@ EquiPoly is a local Next.js + C++17 interactive learning and validation tool for
 
 ## 1. System Architecture
 
-EquiPoly separates the numerical computation engine from the web interface:
+EquiPoly separates the pure TypeScript numerical core from the React web interface, running entirely in the browser:
 
 ```mermaid
 flowchart LR
-  UI["Next.js 16 Client Workspace\n(React + Tailwind + shadcn/ui)"] -->|"Debounced POST /api/evaluate\n(JSON payload)"| API["Next.js Route Handler\nsrc/app/api/evaluate/route.ts"]
-  API -->|"child_process.spawn\n(stdin/stdout JSON)"| BIN["Compiled C++17 Binary\ncpp/bin/equipoly.exe"]
-  BIN -->|"Grid validation,\nΔ/∇/δ tables, 6 formulas,\nerrors & std::chrono timings"| API
-  API -->|"ValidatedGrid, Table,\nTerms, CurveData, Errors"| UI
+  UI["Next.js 16 Client Workspace\n(React + Tailwind + shadcn/ui)"] -->|"Direct synchronous call\n(useMemo)"| CORE["Pure TypeScript Core\nsrc/core/"]
+  CORE -->|"Grid validation,\nΔ/∇/δ tables, 6 formulas,\nerrors & performance.now() timings"| UI
   UI -->|"Dynamic ssr:false"| PLOT["Plotly.js Curve & Error Plots"]
   UI -->|"KaTeX render"| MATH["Symbolic & Substituted Equations"]
 ```
 
-- **Pure C++17 Numerical Core (`cpp/src/`):** All grid checks, finite-difference tables, the six interpolation formulas (one `.cpp` file per formula), error/noise analysis, `std::chrono::high_resolution_clock` timing benchmarks, and the independent Barycentric Lagrange test verifier are written from scratch in pure C++. JSON serialization (`nlohmann/json.hpp`) sits only at the CLI boundary in `cpp/src/main.cpp`.
-- **Next.js API Bridge (`src/app/api/evaluate/route.ts` & `src/lib/cppRunner.ts`):** Executes the compiled local binary (`cpp/bin/equipoly` / `equipoly.exe`) per workspace update and returns one batched JSON response containing validation logs, difference tables, primary term breakdown, all 6 method comparisons, error reports, timings, and sampled plot curves.
-- **Browser UI (`src/components/`):** Uses Tailwind CSS v4, `shadcn/ui` (Radix UI + Lucide icons), client-only Plotly.js, and KaTeX. CSV parsing/export, safe `f(x)` parsing (`src/lib/mathExpr.ts`, zero `eval()`), and PNG/LaTeX exports run locally in the browser.
+- **Pure TypeScript Numerical Core (`src/core/`):** All grid checks, finite-difference tables, the six interpolation formulas (one `.ts` file per formula under `src/core/interpolation/`), error/noise analysis, `performance.now()` timing benchmarks, and the independent Barycentric Lagrange test verifier are written from scratch in pure deterministic TypeScript with zero UI, DOM, or external math library imports.
+- **Browser UI (`src/components/`):** Uses Tailwind CSS v4, `shadcn/ui` (Radix UI + Lucide icons), client-only Plotly.js, and KaTeX. CSV parsing/export, safe `f(x)` parsing (`src/lib/mathExpr.ts`, zero `eval()`), and PNG/LaTeX exports all run locally in the browser with no backend API routes.
 
 ---
 
@@ -49,27 +46,22 @@ flowchart LR
 
 ### Prerequisites
 - **Node.js 20+** (verified on Node `v24.11.0`, npm `11.6.1`)
-- **C++17 `g++` compiler** (e.g., WinLibs `g++ 16.2.0` detected automatically by `scripts/build-cpp.mjs`, or `g++` on `PATH` / `CXX` env var)
 
 ### Install & Run Locally
 ```bash
 npm install
-npm run dev        # Compiles cpp/bin/equipoly.exe and starts http://localhost:3000
+npm run dev        # Starts http://localhost:3000
 ```
 Open `http://localhost:3000` in your browser.
 
 ### Build & Test Commands
 ```bash
-npm run build:cpp   # Compile cpp/bin/equipoly.exe and cpp/bin/equipoly_tests.exe
-npm run test:cpp    # Run native C++ unit & scenario test suite
-npm test            # Run Vitest boundary, API bridge & utility tests (npx vitest run)
+npm test            # Run Vitest core, boundary & utility tests (npx vitest run)
 npx tsc --noEmit    # Strict TypeScript check (strict + noUncheckedIndexedAccess)
 npm run lint        # ESLint check
-npm run build       # Compile C++ binary + production Next.js build
+npm run build       # Production Next.js build
 npm run start       # Serve production build locally on http://localhost:3000
 ```
-
-> **VS Code IntelliSense tip:** If VS Code reports `cannot open source file "optional"` because an older MinGW `g++` (pre-C++17) is on your global `PATH`, run `Ctrl+Shift+P` → `C/C++: Select IntelliSense Configuration...` and select your WinLibs C++17 `g++.exe`.
 
 ---
 
@@ -82,7 +74,7 @@ The workspace uses a two-column desktop layout: a **shared sticky scrollable lef
 Use the four tabs in **1. Data input** to provide 1D equally spaced $(x, y)$ points:
 
 1. **Presets:** Click any of the 8 built-in presets (Linear, Cubic, Sine, Exponential, Runge 11/21, Noisy Sine, or the 10s Temperature Sensor Demo) to load nodes, default query $x$, and recommended methods. Click **`Test invalid grid [0, 1, 2.1, 3]`** to verify non-uniform grid rejection.
-2. **Manual:** Edit `x` or `y` values inline in the table, click **Add point** to append a step, or click the trash icon to remove rows. Unsorted rows are sorted ascending by $x$ in C++ without mutating your input array.
+2. **Manual:** Edit `x` or `y` values inline in the table, click **Add point** to append a step, or click the trash icon to remove rows. Unsorted rows are sorted ascending by $x$ in `validateGrid` without mutating your input array.
 3. **CSV:** Upload a `.csv` / `.txt` file or paste two-column CSV rows and click **Parse and load CSV**.
    - An optional single header row (e.g., `x,y` or `time_s,temp_c`) is skipped automatically.
    - Empty files, missing columns, or non-numeric cells display an exact row-level error alert without overwriting your last valid dataset.
@@ -144,7 +136,7 @@ Use the four tabs in **1. Data input** to provide 1D equally spaced $(x, y)$ poi
 3. **Errors & timing tab:**
    - Reports **Max node residual** ($r_i = y_i - P(x_i)$) separately from **Reference error metrics** (`MAE`, `RMSE`, `Max error`, and conditional relative error marked `N/A (f(t) ≈ 0)` when $|f(t)| \le 10^{-12}$).
    - Explicitly displays `Unavailable` when no true $f(x)$ or held-out ground truth is present.
-   - Displays isolated C++ `Build (ms)` and `Eval (ms)` timings across all 6 methods alongside `N`, `k`, `precision`, and query count `m`.
+   - Displays isolated `Build (ms)` and `Eval (ms)` timings (`performance.now()`) across all 6 methods alongside `N`, `k`, `precision`, and query count `m`.
    - Click **Benchmark CSV** to export the comparison table with full run settings in `#` header comments.
 4. **Formula notes drawer:** Click **Formula notes** in the top header to review the active preset lesson note, method selection guide, worked 4-node example, and cautions on uniqueness, noise amplification, and Runge's phenomenon.
 
@@ -154,22 +146,22 @@ Use the four tabs in **1. Data input** to provide 1D equally spaced $(x, y)$ poi
 
 Let $u = (x - x_a)/h$, where $x_a$ is the anchor node:
 
-| Method | C++ Source | Default Anchor | Stencil Parity | Best Used |
+| Method | TypeScript Source | Default Anchor | Stencil Parity | Best Used |
 | --- | --- | --- | --- | --- |
-| **Newton Forward** | `newton_forward.cpp` | Start node $x_0$ | Any ($M \ge 2$) | $0 \le u \le 1$ |
-| **Newton Backward** | `newton_backward.cpp` | End node $x_n$ | Any ($M \ge 2$) | $-1 \le u \le 0$ |
-| **Gauss Forward** | `gauss_forward.cpp` | Central node $\lfloor(s+e)/2\rfloor$ | Any ($M \ge 2$) | $0 < u < 1$ |
-| **Gauss Backward** | `gauss_backward.cpp` | Central node $\lceil(s+e)/2\rceil$ | Any ($M \ge 2$) | $-1 < u < 0$ |
-| **Stirling** | `stirling.cpp` | Central node | **Odd** required | $\|u\| \le 0.25$ |
-| **Bessel** | `bessel.cpp` | Left middle node $(x_0, x_1)$ | **Even** required | $0.25 \le u \le 0.75$ |
+| **Newton Forward** | `newtonForward.ts` | Start node $x_0$ | Any ($M \ge 2$) | $0 \le u \le 1$ |
+| **Newton Backward** | `newtonBackward.ts` | End node $x_n$ | Any ($M \ge 2$) | $-1 \le u \le 0$ |
+| **Gauss Forward** | `gaussForward.ts` | Central node $\lfloor(s+e)/2\rfloor$ | Any ($M \ge 2$) | $0 < u < 1$ |
+| **Gauss Backward** | `gaussBackward.ts` | Central node $\lceil(s+e)/2\rceil$ | Any ($M \ge 2$) | $-1 < u < 0$ |
+| **Stirling** | `stirling.ts` | Central node | **Odd** required | $\|u\| \le 0.25$ |
+| **Bessel** | `bessel.ts` | Left middle node $(x_0, x_1)$ | **Even** required | $0.25 \le u \le 0.75$ |
 
-> On the full $N$-node grid at degree $k = N - 1$, all compatible formulas produce the identical unique interpolating polynomial (verified within $\le 10^{-12}$ against `barycentric_lagrange.cpp`). Differences appear only when lowering degree $k$, narrowing the stencil, or introducing rounding/noise.
+> On the full $N$-node grid at degree $k = N - 1$, all compatible formulas produce the identical unique interpolating polynomial (verified within $\le 10^{-12}$ against `barycentricLagrange.ts`). Differences appear only when lowering degree $k$, narrowing the stencil, or introducing rounding/noise.
 
 ---
 
 ## 5. Built-In Test Scenarios & 10s Sensor Demo
 
-All 9 proposal validation scenarios and the practical sensor demo are verified automatically (`npm run test:cpp` and `npm test`) and loadable directly from Panel 1:
+All 9 proposal validation scenarios and the practical sensor demo are verified automatically (`npm test`) and loadable directly from Panel 1:
 
 1. **Linear (`2x + 1` on `[0, 1, 2, 3]`):** Exact at `P(0.5) = 2`, `P(2.5) = 6`; all $\Delta^2 y_i = 0$.
 2. **Cubic (`x³ - 2x + 1` on `[-2..2]`):** Exact within rounding tolerance for degree $k \ge 3$.
@@ -192,7 +184,7 @@ Place local captures under `docs/screenshots/` and embed them here for submissio
 | --- | --- | --- |
 | Full 4-panel workspace | `docs/screenshots/workspace-overview.png` | Data input, controls, Plotly curves with clickable legend buttons, and KaTeX terms |
 | Difference table tab | `docs/screenshots/difference-table.png` | Forward/Backward/Central table with highlighted active formula dependencies |
-| Errors & timing tab | `docs/screenshots/errors-timing.png` | Node residuals, MAE/RMSE/Max, and isolated C++ `Build (ms)` / `Eval (ms)` timings |
+| Errors & timing tab | `docs/screenshots/errors-timing.png` | Node residuals, MAE/RMSE/Max, and isolated `Build (ms)` / `Eval (ms)` timings |
 | Formula notes drawer | `docs/screenshots/formula-notes.png` | Padded learning drawer with method selection table, worked example, and cautions |
 
 ---
@@ -200,33 +192,24 @@ Place local captures under `docs/screenshots/` and embed them here for submissio
 ## 7. Repository Layout
 
 ```text
-cpp/
-├── include/equipoly/             # Pure C++17 interfaces (types, validation, diff table, interpolation, analysis)
-├── third_party/json.hpp          # Single-header nlohmann/json (used at CLI boundary only)
-├── src/
-│   ├── grid_validation.cpp       # Sorting, duplicate/finite checks, uniform step tolerance, check log
-│   ├── difference_table.cpp      # Δ, ∇, δ table construction & bounds-checked lookup
-│   ├── interpolation/            # newton_forward.cpp, newton_backward.cpp, gauss_forward.cpp,
-│   │                             # gauss_backward.cpp, stirling.cpp, bessel.cpp, helpers.cpp, dispatch.cpp
-│   ├── analysis/                 # errors.cpp (residuals/MAE/RMSE/noise) & timing.cpp (std::chrono)
-│   ├── reference/                # barycentric_lagrange.cpp (isolated test verifier)
-│   └── main.cpp                  # Stdin/stdout JSON CLI entry point
-└── tests/cpp_tests.cpp           # Native C++ unit & scenario test suite
-
-scripts/
-└── build-cpp.mjs                 # Cross-platform C++17 compiler locator & binary builder
-
 src/
-├── core/types.ts                 # Shared TypeScript interfaces matching the C++ JSON contract
-├── app/api/evaluate/route.ts     # Next.js Route Handler invoking cpp/bin/equipoly
-├── lib/                          # cppRunner.ts, mathExpr.ts, csv.ts, latex.ts, presets.ts, download.ts
+├── core/                         # Pure TypeScript numerical core (zero UI/DOM/math-lib imports)
+│   ├── types.ts                  # Immutable domain types & method labels
+│   ├── gridValidation.ts         # Sorting, duplicate/finite checks, uniform step tolerance, check log
+│   ├── differenceTable.ts        # Δ, ∇, δ table construction & bounds-checked lookup
+│   ├── interpolation/            # newtonForward.ts, newtonBackward.ts, gaussForward.ts,
+│   │                             # gaussBackward.ts, stirling.ts, bessel.ts, helpers.ts
+│   ├── analysis/                 # errors.ts (residuals/MAE/RMSE/noise) & timing.ts (performance.now)
+│   ├── reference/                # barycentricLagrange.ts (isolated test verifier)
+│   └── index.ts                  # Public core barrel & evaluateInterpolation dispatcher
+├── lib/                          # mathExpr.ts, csv.ts, latex.ts, presets.ts, download.ts
 └── components/
     ├── ui/                       # shadcn/ui Radix primitives styled with Tailwind CSS
     ├── workspace/                # InterpolationWorkspace, DataPanel, ControlsPanel, PlotPanel, AnalysisPanel
     └── analysis/                 # TermInspector, DifferenceTableView, ErrorBenchmarkView, LearningNotesDrawer
 
-tests/                            # Vitest architecture boundary, API bridge, mathExpr, CSV & preset tests
+tests/                            # Vitest core, boundary, mathExpr, CSV & preset tests (15 files / 43 tests)
 ```
 
 - [USER_GUIDE.md](./USER_GUIDE.md) — Concise input, method, and export reference
-- [TEST_LOG.md](./TEST_LOG.md) — Native C++ & Vitest verification summary and scenario matrix
+- [TEST_LOG.md](./TEST_LOG.md) — Automated Vitest verification summary and scenario matrix

@@ -97,6 +97,7 @@ export function prepareStencil(
     readonly methodLabel: string;
   }
 ): PrepareResult {
+  // Block 1: Reject non-finite query inputs early before any index arithmetic.
   if (!Number.isFinite(x)) {
     return {
       ok: false,
@@ -106,6 +107,7 @@ export function prepareStencil(
     };
   }
 
+  // Block 2: Validate that [startIndex..endIndex] is a contiguous sub-grid of at least 2 nodes.
   const { startIndex, endIndex, degree, allowExtrapolation } = selection;
   if (
     !Number.isInteger(startIndex) ||
@@ -122,6 +124,7 @@ export function prepareStencil(
     };
   }
 
+  // Block 3: Enforce formula-specific stencil parity (odd for Stirling, even for Bessel) without dropping nodes.
   const stencilLength = endIndex - startIndex + 1;
   if (parityRule) {
     const isEven = stencilLength % 2 === 0;
@@ -143,6 +146,7 @@ export function prepareStencil(
     }
   }
 
+  // Block 4: Check polynomial degree bounds (0 <= k <= stencilLength - 1) without silent clamping.
   const maxDegree = stencilLength - 1;
   if (!Number.isInteger(degree) || degree < 0 || degree > maxDegree) {
     return {
@@ -153,6 +157,7 @@ export function prepareStencil(
     };
   }
 
+  // Block 5: Enforce extrapolation guard (queries outside [stencilMin, stencilMax] are blocked by default).
   const extrapolation = evaluateExtrapolationStatus(
     table,
     x,
@@ -169,6 +174,7 @@ export function prepareStencil(
     };
   }
 
+  // Block 6: Resolve canonical or user-overridden anchor node x_a and dimensionless step coordinate u = (x - x_a)/h.
   const anchorGlobalIndex =
     selection.anchorGlobalIndex ?? defaultAnchorGlobalIndex(startIndex, endIndex);
   if (

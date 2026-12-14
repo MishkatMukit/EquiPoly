@@ -20,7 +20,6 @@ export {
   computeErrorReport,
   computeNodeResiduals,
 } from "./analysis/errors";
-export type { ReferenceSample } from "./analysis/errors";
 export { benchmarkInterpolation } from "./analysis/timing";
 
 import { evaluateBessel } from "./interpolation/bessel";
@@ -35,15 +34,6 @@ import type {
   MethodId,
   StencilSelection,
 } from "./types";
-
-export const METHOD_LABELS: Record<MethodId, string> = {
-  newtonForward: "Newton Forward",
-  newtonBackward: "Newton Backward",
-  gaussForward: "Gauss Forward",
-  gaussBackward: "Gauss Backward",
-  stirling: "Stirling",
-  bessel: "Bessel",
-};
 
 /**
  * Dispatches interpolation evaluation to the requested pure algorithm module.

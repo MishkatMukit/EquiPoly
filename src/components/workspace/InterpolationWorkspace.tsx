@@ -12,14 +12,13 @@ import {
   METHOD_LABELS,
   validateGrid,
   type DataPoint,
-  type ErrorReport,
   type GridTolerances,
   type InterpolationResult,
+  type MethodComparisonRow,
   type MethodId,
   type PrecisionMode,
   type ReferenceSample,
   type StencilSelection,
-  type TimingReport,
 } from "@/core";
 import {
   buildComparisonCsv,
@@ -59,13 +58,7 @@ const ALL_METHODS: readonly MethodId[] = [
   "bessel",
 ];
 
-export interface MethodComparisonRow {
-  readonly method: MethodId;
-  readonly label: string;
-  readonly result: InterpolationResult;
-  readonly errorReport: ErrorReport;
-  readonly timing: TimingReport;
-}
+export type { MethodComparisonRow };
 
 export function InterpolationWorkspace() {
   const initialPreset = DEMO_PRESETS[2]!; // Sine (9 nodes) default
@@ -393,7 +386,7 @@ export function InterpolationWorkspace() {
       </header>
 
       <main className="mx-auto grid max-w-[1560px] grid-cols-1 gap-4 p-4 sm:p-6 lg:grid-cols-12">
-        <section className="space-y-4 lg:sticky lg:top-4 lg:col-span-4 lg:max-h-[calc(100vh-5.5rem)] lg:self-start lg:overflow-y-auto lg:pr-1.5">
+        <section className="space-y-4 lg:sticky lg:top-4 lg:col-span-4 lg:max-h-[calc(100vh-2.5rem)] lg:self-start lg:overflow-y-auto lg:pr-1.5">
           <DataPanel
             rawPoints={rawPoints}
             activePresetId={activePresetId}

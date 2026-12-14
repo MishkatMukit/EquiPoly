@@ -6,15 +6,13 @@ import type {
   MethodId,
   NodeResidual,
   ReferencePointError,
+  ReferenceSample,
   StencilSelection,
 } from "../types";
 
 export const RELATIVE_ERROR_ZERO_GUARD = 1e-12;
 
-export interface ReferenceSample {
-  readonly t: number;
-  readonly trueY: number;
-}
+export type { ReferenceSample };
 
 /**
  * Computes residuals r_i = y_i - P(x_i) at nodes inside the active stencil.

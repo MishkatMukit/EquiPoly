@@ -1,6 +1,7 @@
 PRD.md
 plan.md
 Project-Proposal-Team-Delulu.pdf
+Project_Report.docx
 
 # Next.js / Node
 # See https://help.github.com/articles/ignoring-files/ for more about ignoring files.
@@ -14,9 +15,6 @@ Project-Proposal-Team-Delulu.pdf
 !.yarn/plugins
 !.yarn/releases
 !.yarn/versions
-
-# compiled C++ binaries
-/cpp/bin/
 
 # testing
 /coverage

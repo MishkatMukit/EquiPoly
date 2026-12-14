@@ -184,3 +184,25 @@ export interface TimingReport {
   readonly tableBuildMs: number;
   readonly evalMs: number;
 }
+
+export const METHOD_LABELS: Record<MethodId, string> = {
+  newtonForward: "Newton Forward",
+  newtonBackward: "Newton Backward",
+  gaussForward: "Gauss Forward",
+  gaussBackward: "Gauss Backward",
+  stirling: "Stirling",
+  bessel: "Bessel",
+};
+
+export interface ReferenceSample {
+  readonly t: number;
+  readonly trueY: number;
+}
+
+export interface MethodComparisonRow {
+  readonly method: MethodId;
+  readonly label: string;
+  readonly result: InterpolationResult;
+  readonly errorReport: ErrorReport;
+  readonly timing: TimingReport;
+}

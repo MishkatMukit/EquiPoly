@@ -24,6 +24,7 @@ export function evaluateGaussBackward(
   x: number,
   selection: StencilSelection
 ): InterpolationResult {
+  // 1. Validate stencil, degree, and extrapolation guard; anchor defaults to ceil((start + end)/2).
   const prep = prepareStencil(
     table,
     "gaussBackward",
@@ -43,13 +44,16 @@ export function evaluateGaussBackward(
     extrapolation,
   } = prep;
 
+  // 2. Initialize central zig-zag series accumulators and symbolic u-factor history.
   const terms: TermBreakdown[] = [];
   const usedCells: TableCellRef[] = [];
   let runningTotal = 0;
   let uProduct = 1;
   const factors: string[] = [];
 
+  // 3. Step along Gauss Backward's upward zig-zag path: y_0, Δy_{-1}, Δ²y_{-1}, Δ³y_{-2}, Δ⁴y_{-2}, ...
   for (let r = 0; r <= degree; r += 1) {
+    // 3a. Compute zig-zag row offset -floor((r+1)/2) relative to anchor and fetch Δ^r y_{anchor + offset}.
     const localOffset = -Math.floor((r + 1) / 2);
     const diffRes = readStencilForwardDiff(
       table,
@@ -64,6 +68,7 @@ export function evaluateGaussBackward(
       return diffRes.failure;
     }
 
+    // 3b. Alternate u-shifts: r=1 -> u, even r -> prepend (u + r/2), odd r>1 -> append (u - (r-1)/2).
     let coefficientValue = 1;
     let coefficientFormula = "1";
     if (r >= 1) {
@@ -84,6 +89,7 @@ export function evaluateGaussBackward(
         r === 1 ? "u" : `\\frac{${factors.join("")}}{${r}!}`;
     }
 
+    // 3c. Evaluate term contribution, update cumulative sum, and record consumed table cell.
     const coeffClean = normalizeZero(coefficientValue);
     const termValue = normalizeZero(coeffClean * diffRes.value);
     runningTotal = normalizeZero(runningTotal + termValue);
@@ -101,6 +107,7 @@ export function evaluateGaussBackward(
     });
   }
 
+  // 4. Return final interpolated value, optimal u-range diagnostics (-1 < u < 0), and term trace.
   return {
     ok: true,
     method: "gaussBackward",

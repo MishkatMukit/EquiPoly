@@ -24,6 +24,7 @@ export function evaluateBessel(
   x: number,
   selection: StencilSelection
 ): InterpolationResult {
+  // 1. Validate stencil (enforcing even node count for symmetric middle pair x_0, x_1), degree, and extrapolation guard.
   const prep = prepareStencil(
     table,
     "bessel",
@@ -44,10 +45,12 @@ export function evaluateBessel(
     extrapolation,
   } = prep;
 
+  // 2. Initialize accumulators for Bessel's midpoint-centered expansion around u = 0.5.
   const terms: TermBreakdown[] = [];
   const usedCells: TableCellRef[] = [];
   let runningTotal = 0;
 
+  // 3. Sum terms r = 0..degree centered on the interval [x_0, x_1].
   for (let r = 0; r <= degree; r += 1) {
     let coefficientValue = 1;
     let coefficientFormula = "1";
@@ -56,6 +59,7 @@ export function evaluateBessel(
     const termCells: TableCellRef[] = [];
 
     if (r === 0) {
+      // 3a. Order 0: average the two middle node values (y_0 + y_1) / 2.
       const y0Res = readStencilForwardDiff(
         table,
         "bessel",
@@ -82,6 +86,8 @@ export function evaluateBessel(
       differenceSymbol = "(y₀ + y₁)/2";
       termCells.push(y0Res.cell, y1Res.cell);
     } else if (r % 2 === 1) {
+      // 3b. Odd order r = 2m + 1: read single centered odd difference Δ^r y_{-m}
+      //     with coefficient (u - 1/2) * Π_{j=-(m-1)..m}(u - j) / r!.
       const m = (r - 1) / 2;
       const diffRes = readStencilForwardDiff(
         table,
@@ -108,6 +114,8 @@ export function evaluateBessel(
       differenceSymbol = formatDifferenceSymbol("Δ", r, -m);
       termCells.push(diffRes.cell);
     } else {
+      // 3c. Even order r = 2m: average straddling even differences (Δ^r y_{-m} + Δ^r y_{-m+1}) / 2
+      //     with coefficient Π_{j=-(m-1)..m}(u - j) / r!.
       const m = r / 2;
       const leftRes = readStencilForwardDiff(
         table,
@@ -145,6 +153,7 @@ export function evaluateBessel(
       termCells.push(leftRes.cell, rightRes.cell);
     }
 
+    // 3d. Normalize -0, compute term value, accumulate total, and log cell dependencies.
     const coeffClean = normalizeZero(coefficientValue);
     const termValue = normalizeZero(coeffClean * differenceValue);
     runningTotal = normalizeZero(runningTotal + termValue);
@@ -162,6 +171,7 @@ export function evaluateBessel(
     });
   }
 
+  // 4. Return final interpolated value, optimal u-range diagnostics (0.25 <= u <= 0.75), and term trace.
   return {
     ok: true,
     method: "bessel",
