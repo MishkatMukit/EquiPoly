@@ -1,6 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { DEFAULT_GRID_TOLERANCES } from "@/core/types";
-import { runCppEvaluation } from "@/lib/cppRunner";
+import { buildDifferenceTable, validateGrid } from "@/core";
 import {
   buildComparisonCsv,
   buildDifferenceTableCsv,
@@ -30,34 +29,16 @@ describe("csv parser & metadata-tagged exporter", () => {
     }
   });
 
-  it("records settings metadata and Unavailable reference markers in CSV exports from C++ output", async () => {
-    const res = await runCppEvaluation({
-      rawPoints: [
-        { x: 0, y: 1 },
-        { x: 1, y: 3 },
-        { x: 2, y: 5 },
-        { x: 3, y: 7 },
-      ],
-      tolerances: DEFAULT_GRID_TOLERANCES,
-      precision: "full",
-      noiseEnabled: false,
-      noiseAmplitude: 0.001,
-      primaryMethod: "newtonForward",
-      overlayMethods: ["newtonForward"],
-      stencil: {
-        startIndex: 0,
-        endIndex: 3,
-        degree: 3,
-        allowExtrapolation: false,
-      },
-      queryX: 0.5,
-      curveResolution: 20,
-      referenceSamples: [],
-    });
-
-    expect(res.validation.ok).toBe(true);
-    expect(res.table).not.toBeNull();
-    if (!res.validation.ok || !res.table) return;
+  it("records settings metadata and Unavailable reference markers in CSV exports", () => {
+    const valid = validateGrid([
+      { x: 0, y: 1 },
+      { x: 1, y: 3 },
+      { x: 2, y: 5 },
+      { x: 3, y: 7 },
+    ]);
+    expect(valid.ok).toBe(true);
+    if (!valid.ok) return;
+    const table = buildDifferenceTable(valid.grid);
 
     const meta = {
       methodLabel: "Newton Forward",
@@ -65,13 +46,13 @@ describe("csv parser & metadata-tagged exporter", () => {
       anchorX: 0,
       degree: 3,
       queryX: 0.5,
-      h: res.validation.grid.h,
-      tolerances: res.validation.grid.tolerances,
-      precision: res.validation.grid.precision,
+      h: 1,
+      tolerances: valid.grid.tolerances,
+      precision: valid.grid.precision,
       allowExtrapolation: false,
     };
 
-    const tableCsv = buildDifferenceTableCsv(res.table, "forward", meta);
+    const tableCsv = buildDifferenceTableCsv(table, "forward", meta);
     expect(tableCsv).toContain("# Method,Newton Forward");
     expect(tableCsv).toContain("Delta^1,Delta^2,Delta^3");
 
@@ -85,8 +66,8 @@ describe("csv parser & metadata-tagged exporter", () => {
           mae: null,
           rmse: null,
           maxError: null,
-          tableBuildMs: 0.002,
-          evalMs: 0.004,
+          tableBuildMs: 0.02,
+          evalMs: 0.05,
           status: "OK",
         },
       ],

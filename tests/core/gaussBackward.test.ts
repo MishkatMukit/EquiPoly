@@ -1,0 +1,68 @@
+import { describe, expect, it } from "vitest";
+import { buildDifferenceTable } from "@/core/differenceTable";
+import { validateGrid } from "@/core/gridValidation";
+import { evaluateGaussBackward } from "@/core/interpolation/gaussBackward";
+import { evaluateBarycentricLagrange } from "@/core/reference/barycentricLagrange";
+
+describe("evaluateGaussBackward", () => {
+  it("Test 2 (Cubic): matches x^3 - 2x + 1 and hand-checked terms on [-2,-1,0,1,2]", () => {
+    const nodes = [-2, -1, 0, 1, 2].map((x) => ({
+      x,
+      y: x ** 3 - 2 * x + 1,
+    }));
+    const valid = validateGrid(nodes);
+    expect(valid.ok).toBe(true);
+    if (!valid.ok) return;
+    const table = buildDifferenceTable(valid.grid);
+
+    // Anchor x0 = 0 (index 2). At x = -0.4, u = -0.4 in (-1, 0).
+    const res = evaluateGaussBackward(table, -0.4, {
+      startIndex: 0,
+      endIndex: 4,
+      degree: 4,
+      allowExtrapolation: false,
+    });
+    expect(res.ok).toBe(true);
+    if (!res.ok) return;
+
+    expect(res.anchorX).toBe(0);
+    expect(res.u).toBeCloseTo(-0.4, 12);
+    expect(res.inOptimalURange).toBe(true);
+    expect(res.value).toBeCloseTo((-0.4) ** 3 - 2 * -0.4 + 1, 12);
+    expect(res.value).toBeCloseTo(evaluateBarycentricLagrange(nodes, -0.4), 12);
+
+    // Term 0: y_0 = 1
+    // Term 1: (-0.4) * Δy_{-1} = (-0.4) * (-1) = +0.4
+    // Term 2: (0.6 * -0.4 / 2) * Δ²y_{-1} = -0.12 * 0 = 0
+    // Term 3: (0.6 * -0.4 * -1.4 / 6) * Δ³y_{-2} = 0.056 * 6 = +0.336
+    expect(res.terms[0]?.termValue).toBeCloseTo(1, 12);
+    expect(res.terms[1]?.termValue).toBeCloseTo(0.4, 12);
+    expect(res.terms[2]?.termValue).toBe(0);
+    expect(res.terms[3]?.termValue).toBeCloseTo(0.336, 12);
+  });
+
+  it("Test 4 (Exponential): matches 6-node e^x at degree 5 near x = 0.5 with ceil anchor", () => {
+    const nodes = Array.from({ length: 6 }, (_, i) => {
+      const x = i * 0.2;
+      return { x, y: Math.exp(x) };
+    });
+    const valid = validateGrid(nodes);
+    expect(valid.ok).toBe(true);
+    if (!valid.ok) return;
+    const table = buildDifferenceTable(valid.grid);
+
+    const res = evaluateGaussBackward(table, 0.5, {
+      startIndex: 0,
+      endIndex: 5,
+      degree: 5,
+      allowExtrapolation: false,
+    });
+    expect(res.ok).toBe(true);
+    if (!res.ok) return;
+
+    expect(res.anchorX).toBeCloseTo(0.6, 12);
+    expect(res.u).toBeCloseTo(-0.5, 12);
+    expect(res.inOptimalURange).toBe(true);
+    expect(res.value).toBeCloseTo(evaluateBarycentricLagrange(nodes, 0.5), 12);
+  });
+});
